@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenMAD</title>
+<link rel="icon" href="/icon.ico">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0d0d0f;
+  --bg-deep: #050506;
+  --panel: rgba(24,24,27,0.72);
+  --panel-solid: #17171a;
+  --panel-brd: rgba(255,255,255,0.08);
+  --panel-brd-hi: rgba(255,255,255,0.16);
+  --ink: #f4f4f5;
+  --ink-2: #a9a9b2;
+  --ink-3: #74747e;
+  --accent: #ec3339;
+  --accent-hi: #ff5c45;
+  --accent-dim: rgba(236,51,57,0.16);
+  --good: #0ca30c;
+  --warn: #fab219;
+  --grid: rgba(255,255,255,0.07);
+  --field: rgba(0,0,0,0.30);
+  /* One spacing step and one control height everywhere, so rows line up and
+     panels share a rhythm instead of each picking its own numbers. */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --ctl-h: 34px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --r1:#4a1418; --r2:#68171e; --r3:#871a24; --r4:#a91d28; --r5:#ca222d;
+  --r6:#e63036; --r7:#f75c45; --r8:#ff8a68; --r9:#ffb894;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  /* A single restrained wash. Two saturated red radials read as a gaming skin;
+     the tool should sit back and let the keyboard be the loud thing. */
+  background:
+    radial-gradient(1200px 640px at 12% -12%, rgba(236,51,57,0.07), transparent 62%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--ink);
+  font: 14px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent-hi); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: var(--s5) 22px 60px; }
+.panel {
+  background: var(--panel);
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  border: 1px solid var(--panel-brd);
+  border-radius: var(--radius-lg);
+  padding: var(--s5);
+  margin-bottom: var(--s4);
+}
+h1 { font-size: 19px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 11px; margin: 0 0 var(--s3); font-weight: 600; letter-spacing: .07em;
+     text-transform: uppercase; color: var(--ink-3); }
+h3 { font-size: 14px; font-weight: 600; letter-spacing: 0; }
+.sub { color: var(--ink-3); font-size: 12.5px; line-height: 1.55; }
+/* Explanatory text sits under a control and should not run the full width of a
+   wide panel -- long measures are what made the panels feel like documentation. */
+.sub { max-width: 62ch; }
+.brand { display: flex; align-items: center; gap: 11px; margin-bottom: 18px; }
+/* Same wordmark as the sidebar, a little larger for the landing page. Width
+   drives it; the aspect ratio supplies the height. */
+.brandmark { width: 100%; max-width: 230px; height: auto; object-fit: contain;
+             display: block; }
+.dot-brand { width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
+             box-shadow: 0 0 14px 3px rgba(236,51,57,0.65); flex: none; }
+.row { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+/* Every settings row leads with a label cell. Pinning one width for all of them
+   keeps the controls in a single column down the page: they were each carrying
+   their own inline width (60/64/70/80/90/96/110px), so every row started at a
+   slightly different x and the panels looked ragged. `min-width` is deliberate
+   -- it wins over the inline `width` without having to edit each call site. */
+.row > b:first-child, .row > .lab { flex: 0 0 auto; min-width: 104px; }
+.row > .lab { color: var(--ink-2); }
+.spacer { margin-left: auto; }
+/* Buttons, inputs and selects share one height so anything sitting on the same
+   row has a common baseline. Mixed intrinsic heights were what made rows look
+   subtly misaligned even when the markup was right. */
+button, .btn {
+  font: inherit; height: var(--ctl-h); padding: 0 14px; border-radius: var(--radius);
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  gap: 6px; white-space: nowrap;
+  border: 1px solid var(--panel-brd); background: rgba(255,255,255,0.05);
+  color: var(--ink); transition: background .13s ease, border-color .13s ease;
+}
+button:hover:not(:disabled), .btn:hover { background: rgba(255,255,255,0.09);
+                                          border-color: var(--panel-brd-hi); }
+button:active:not(:disabled) { transform: translateY(1px); }
+button.primary, .btn.primary {
+  background: var(--accent); border-color: transparent; color: #fff; font-weight: 600;
+}
+button.primary:hover, .btn.primary:hover { background: var(--accent-hi); }
+button[aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+input[type=number], input[type=text], select {
+  font: inherit; height: var(--ctl-h); background: var(--field); color: var(--ink);
+  border: 1px solid var(--panel-brd); border-radius: var(--radius); padding: 0 10px;
+  transition: border-color .13s ease, background .13s ease;
+}
+input[type=number]:hover, input[type=text]:hover, select:hover { border-color: var(--panel-brd-hi); }
+/* A visible focus ring on every interactive control -- keyboard users had no
+   indication of where they were. */
+button:focus-visible, input:focus-visible, select:focus-visible, .btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+input[type=number]:focus, input[type=text]:focus, select:focus {
+  border-color: var(--accent); background: rgba(0,0,0,0.45);
+}
+input[type=range] { accent-color: var(--accent); height: var(--ctl-h); }
+input[type=color] { width: 44px; height: var(--ctl-h); padding: 2px; background: transparent;
+                    border: 1px solid var(--panel-brd); border-radius: var(--radius);
+                    cursor: pointer; }
+label.f { display: inline-flex; align-items: center; gap: var(--s2); color: var(--ink-2);
+          font-size: 12.5px; }
+/* Numeric readouts beside a slider: tabular figures stop the row twitching as
+   the value changes width. */
+.row > span[id$="val"] { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.tiles { display: flex; flex-wrap: wrap; gap: 11px; margin-bottom: 16px; }
+.tile { background: var(--panel); backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid var(--panel-brd); border-radius: 12px;
+        padding: 12px 16px; min-width: 126px; }
+.tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); }
+.tile .v { font-size: 23px; font-weight: 620; margin-top: 3px; }
+.tile .v small { font-size: 12px; font-weight: 400; color: var(--ink-3); }
+.scroller { overflow-x: auto; }
+.kbd { display: grid; grid-template-columns: repeat(15, 1fr); gap: 5px; min-width: 760px; }
+.cell {
+  position: relative; aspect-ratio: 1/1; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10.5px; font-weight: 500; cursor: pointer;
+  border: 1px solid var(--grid); background: rgba(255,255,255,0.025);
+  color: var(--ink-2); transition: background-color 60ms linear, color 60ms linear;
+  overflow: hidden; text-align: center; line-height: 1.1;
+}
+.cell.empty { border-style: dashed; opacity: .3; cursor: default; }
+.cell.uncal { border-color: rgba(236,51,57,0.55); }
+.cell.hot { color: #fff; }
+.cell.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.legend { display: flex; align-items: center; gap: 9px; margin-top: 13px;
+          font-size: 12px; color: var(--ink-3); flex-wrap: wrap; }
+.ramp { display: flex; height: 9px; border-radius: 3px; overflow: hidden; width: 190px; }
+.ramp i { flex: 1; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 16px; }
+.tabs button { border-radius: 9px 9px 0 0; border-bottom-color: transparent; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 5px 9px; border-bottom: 1px solid var(--grid); font-size: 13px; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+th { color: var(--ink-3); font-weight: 500; font-size: 11px; text-transform: uppercase;
+     letter-spacing: .04em; }
+.err { color: var(--accent-hi); }
+.ok { color: var(--good); }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px;
+        border: 1px solid var(--panel-brd); color: var(--ink-2); }
+.pill.on { background: var(--accent-dim); border-color: var(--accent); color: #fff; }
+#tip { position: fixed; pointer-events: none; opacity: 0; transition: opacity 80ms;
+       background: var(--panel-solid); border: 1px solid var(--panel-brd);
+       border-radius: 9px; padding: 9px 11px; font-size: 12px;
+       box-shadow: 0 10px 30px rgba(0,0,0,.6); z-index: 50; white-space: nowrap; }
+#tip b { font-weight: 600; }
+#tip div { color: var(--ink-3); }
+#toast { position: fixed; right: 18px; bottom: 18px; z-index: 60;
+         display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+.toast { background: var(--panel-solid); border: 1px solid var(--panel-brd);
+         border-left: 3px solid var(--accent); border-radius: 9px;
+         padding: 9px 13px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+.toast.bad { border-left-color: var(--accent-hi); color: var(--accent-hi); }
+.hidden { display: none !important; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+
+/* ---- live travel gauge -------------------------------------------------
+   A vertical bar per Wootility: travel fills downward from the top, the fill
+   is dim while the key is below its actuation point and bright once the
+   firmware would count it as pressed. Marker lines show where actuation and
+   the rapid-trigger release sit. */
+.gauge-wrap { display: flex; gap: 18px; align-items: flex-start; }
+.gauge {
+  position: relative; width: 62px; height: 260px; flex: none;
+  border: 1px solid var(--panel-brd); border-radius: 9px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(0,0,0,0.35));
+  overflow: hidden;
+}
+.gauge .fill {
+  position: absolute; left: 0; right: 0; top: 0;
+  background: var(--r3);
+  transition: height 40ms linear, background-color 60ms linear;
+}
+.gauge.act .fill { background: var(--accent-hi); box-shadow: 0 0 22px rgba(255,92,69,.55); }
+.gauge .mark { position: absolute; left: 0; right: 0; height: 0;
+               border-top: 1px dashed rgba(255,255,255,0.5); }
+.gauge .mark span { position: absolute; right: 3px; top: 2px; font-size: 9px;
+                    color: var(--ink-2); text-shadow: 0 1px 3px #000; }
+.gauge .mark.rel { border-top-style: dotted; border-top-color: rgba(255,255,255,0.34); }
+.gauge .readout { position: absolute; left: 0; right: 0; bottom: 4px;
+                  text-align: center; font-size: 11px; color: var(--ink-2);
+                  font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
+.state-pill { font-size: 11px; padding: 3px 10px; border-radius: 999px;
+              border: 1px solid var(--panel-brd); color: var(--ink-2); }
+.state-pill.on { background: var(--accent); border-color: transparent; color: #fff; }
+
+/* ---- stock-style two-pane layout, toggles and slider rows --------------- */
+.split { display: grid; grid-template-columns: 300px 1fr; gap: 0; }
+@media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
+.split > .left { padding-right: 22px; border-right: 1px solid var(--panel-brd); }
+.split > .right { padding-left: 24px; }
+.split h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+.split .blurb { color: var(--ink-3); font-size: 12.5px; line-height: 1.6; margin-bottom: 20px; }
+
+.switch { position: relative; display: inline-block; width: 46px; height: 25px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch span {
+  position: absolute; inset: 0; cursor: pointer; border-radius: 999px;
+  background: #4a4a4e; transition: background .16s;
+}
+.switch span::before {
+  content: ""; position: absolute; height: 19px; width: 19px; left: 3px; top: 3px;
+  background: #fff; border-radius: 50%; transition: transform .16s;
+}
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::before { transform: translateX(21px); }
+
+.setting { margin-bottom: 26px; }
+.setting .name { font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+.setting .desc { color: var(--ink-3); font-size: 12.5px; line-height: 1.55; margin-bottom: 12px; }
+.sliderrow { display: flex; align-items: center; gap: 16px; }
+.sliderrow input[type=range] { flex: 1; min-width: 140px; }
+.stepper { display: flex; align-items: center; gap: 0; border: 1px solid var(--panel-brd);
+           border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.3); }
+.stepper button { border: 0; border-radius: 0; background: transparent; padding: 7px 11px;
+                  color: var(--ink-2); font-size: 15px; line-height: 1; }
+.stepper button:hover { background: rgba(255,255,255,0.08); }
+.stepper input { border: 0; border-radius: 0; background: transparent; width: 62px;
+                 text-align: right; font-variant-numeric: tabular-nums; }
+.stepper .unit { padding-right: 9px; color: var(--ink-3); font-size: 12px; }
+.dim { opacity: .4; pointer-events: none; }
+
+.toggles { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+           gap: 22px 34px; }
+.toggle-item { display: flex; gap: 16px; align-items: flex-start;
+               justify-content: space-between; }
+.toggle-item .t-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.toggle-item .t-desc { color: var(--ink-3); font-size: 12.5px; line-height: 1.5; }
+.danger { border-color: rgba(236,51,57,0.5) !important; color: var(--accent-hi) !important; }
+.danger:hover { background: rgba(236,51,57,0.14) !important; }
+
+   board is exactly the same size on every tab and every layer regardless of how
+   long the legends are. */
+:root { --u: 56px; --kgap: calc(var(--u) * 5 / 56); }
+.board {
+  background: linear-gradient(180deg, #efefee, #c6c6c3);
+  border-radius: calc(var(--u) * 16 / 56);
+  padding: calc(var(--u) * 16 / 56) calc(var(--u) * 16 / 56) 0 calc(var(--u) * 26 / 56);
+  position: relative;
+  width: calc(var(--u) * 16 + var(--u) * 42 / 56); flex: none;
+  box-shadow: 0 14px 46px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.7);
+}
+/* The buckle on the top-left of the real case. It is part of the case, not a
+   separate tab bolted to it: a short section of the left edge that sticks out a
+   little further than the rest, with a recessed slot cut into it. So it carries
+   the board's own gradient, is rounded on its outer edge only, and casts no
+   shadow on the side that meets the board -- otherwise the seam shows and it
+   reads as a floating bar. */
+.board::before {
+  content: ""; position: absolute;
+  left: calc(var(--u) * -12 / 56); top: calc(var(--u) * 18 / 56);
+  width: calc(var(--u) * 24 / 56); height: calc(var(--u) * 86 / 56);
+  border-radius: calc(var(--u) * 9 / 56) 0 0 calc(var(--u) * 9 / 56);
+  background: linear-gradient(180deg, #ededec, #c9c9c6);
+  box-shadow: -3px 2px 7px rgba(0,0,0,.30),
+              inset 1px 0 0 rgba(255,255,255,.85),
+              inset 0 1px 0 rgba(255,255,255,.7);
+}
+.board::after {
+  content: ""; position: absolute;
+  left: calc(var(--u) * -5 / 56); top: calc(var(--u) * 32 / 56);
+  width: calc(var(--u) * 9 / 56); height: calc(var(--u) * 58 / 56);
+  border-radius: calc(var(--u) * 5 / 56);
+  background: linear-gradient(180deg, #26262a, #141416);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.55);
+}
+/* The keyless lip along the bottom of the case: darker than the deck so it
+   reads as the moulded edge, bleeding out to the board's sides so it spans the
+   full width. The engraving lives on it, right-aligned with matching top,
+   right and bottom padding.
+   NOTE: this deliberately does not use `.brand` -- that class is the sidebar
+   logo and carries `display:flex`, which silently defeats text-align. */
+.bezel {
+  margin: calc(var(--u) * 13 / 56) calc(var(--u) * -16 / 56) 0
+          calc(var(--u) * -26 / 56);
+  padding: calc(var(--u) * 10 / 56) calc(var(--u) * 20 / 56)
+           calc(var(--u) * 10 / 56) 0;
+  text-align: right;
+  background: linear-gradient(180deg, rgba(0,0,0,0.09), rgba(0,0,0,0.27));
+  border-bottom-left-radius: calc(var(--u) * 16 / 56);
+  border-bottom-right-radius: calc(var(--u) * 16 / 56);
+  border-top: 1px solid rgba(0,0,0,0.10);
+}
+.kbrand {
+  display: inline-block;
+  font-size: calc(var(--u) * 19 / 56); font-weight: 800; letter-spacing: .34em;
+  transform: scaleY(1.25);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: rgba(74,74,72,0.55);
+  text-shadow: 0 1px 0 rgba(255,255,255,0.7), 0 -1px 1px rgba(0,0,0,0.38);
+  pointer-events: none; user-select: none;
+}
+.krow { display: flex; gap: var(--kgap); margin-bottom: var(--kgap); }
+.kcap {
+  /* Never shrink. Flex items default to flex-shrink: 1, so a container
+     narrower than the row squashes every cap and the layout stops
+     matching the real keyboard. */
+  flex: 0 0 auto;
+  background: linear-gradient(180deg, #232327, #131315);
+  border-radius: calc(var(--u) * 6 / 56); color: #f2f2f3;
+  font-size: calc(var(--u) * 11.5 / 56); line-height: 1.15; display: flex; align-items: center;
+  justify-content: center; text-align: center;
+  padding: calc(var(--u) * 4 / 56) calc(var(--u) * 3 / 56); cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.09); position: relative;
+  height: calc(var(--u) * 50 / 56); user-select: none; overflow: hidden;
+  box-shadow: 0 2px 0 rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.kcap:hover { border-color: rgba(255,255,255,0.34); }
+.kcap.sel { border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(236,51,57,.55) inset, 0 2px 0 rgba(0,0,0,.5); }
+.kcap.dim { opacity: .35; }
+.kcap .lbl { pointer-events: none; color: #f2f2f3; }
+.kcap .tl, .kcap .bl, .kcap .br {
+  position: absolute; font-size: 9px; color: #6fd66f; pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.kcap .tl { top: 3px; left: 4px; color: #ff7b7b; }
+.kcap .bl { bottom: 3px; left: 4px; }
+.kcap .br { bottom: 3px; right: 4px; }
+.kcap .bolt { position: absolute; top: 3px; right: 4px; font-size: 9px; color: #ffd166; }
+.kcap .swatch { position: absolute; inset: auto 4px 4px 4px; height: 4px; border-radius: 2px;
+                box-shadow: 0 0 5px currentColor; }
+.kcap.perf .lbl { font-size: 10.5px; }
+
+/* The board is drawn at its real size and scaled as one piece, so every
+   proportion stays identical to the configurator rather than being re-tuned
+   here and drifting out of step.
+
+   On this page it is decoration, not a control: it sits behind the device panel
+   and runs off the bottom right corner, faded back so the text on top stays the
+   thing you read. */
+.devpanel { position: relative; overflow: hidden; min-height: 300px; }
+.boarddeco {
+  /* The board derives every dimension from --u, so a smaller unit gives a
+     true miniature. No transform, no clipping tricks, nothing to drift. */
+  --u: 30px;
+  position: absolute; right: calc(var(--u) * -3); bottom: calc(var(--u) * -2.2);
+  width: max-content;
+  opacity: .16; filter: saturate(.3);
+  pointer-events: none; user-select: none; z-index: 0;
+}
+@media (max-width: 900px) { .boarddeco { --u: 22px; } }
+/* Everything else in the panel sits above it. */
+.devbody { position: relative; z-index: 1; text-align: center; }
+
+.hero { text-align: center; padding: 10px 0 26px; }
+.hero h1 { font-size: 30px; font-weight: 650; letter-spacing: -0.02em;
+           margin: 0 0 10px; }
+.hero .tag { color: var(--ink-2); font-size: 15.5px; line-height: 1.6;
+             max-width: 56ch; margin: 0 auto; }
+
+.status { display: inline-flex; align-items: center; gap: 10px;
+          border: 1px solid var(--panel-brd); border-radius: 999px;
+          padding: 7px 16px 7px 13px; background: rgba(0,0,0,.28); }
+.status .led { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.led.on { background: var(--good); box-shadow: 0 0 12px 2px rgba(12,163,12,.6); }
+.led.off { background: var(--accent); box-shadow: 0 0 12px 2px rgba(236,51,57,.55); }
+
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+@media (max-width: 900px) { .cards { grid-template-columns: 1fr; } }
+.card { background: rgba(255,255,255,.03); border: 1px solid var(--panel-brd);
+        border-radius: var(--radius-lg); padding: 18px; }
+.card h3 { margin: 0 0 6px; }
+.card p { margin: 0; color: var(--ink-3); font-size: 13px; line-height: 1.6; }
+
+/* Two tight columns centred as a block. Stretching them across the panel put
+   the labels and their values at opposite edges, which read as unrelated. */
+dl { display: grid; grid-template-columns: max-content max-content;
+     gap: 7px 20px; margin: 18px auto 0; width: max-content;
+     font-size: 13px; text-align: left; }
+dt { color: var(--ink-3); text-align: right; }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+/* Ko-fi's own brand red. Their blue would read as an ordinary link, and the
+   app's accent red is darker and more saturated, so this stays distinct from
+   the primary buttons around it. */
+.kofi { background: #FF5E5B; border-color: transparent; color: #fff;
+        font-weight: 600; font-size: 15px; height: auto;
+        padding: 14px 26px; border-radius: 12px; gap: 10px;
+        box-shadow: 0 6px 20px rgba(255,94,91,.28); }
+.kofi:hover { background: #ff7370; border-color: transparent;
+              box-shadow: 0 8px 24px rgba(255,94,91,.38); }
+.kofi svg { width: 22px; height: 22px; flex: none; }
+.footer { text-align: center; color: var(--ink-3); font-size: 12.5px;
+          margin-top: 26px; }
+</style></head>
+<body><div class="wrap">
+  <div class="brand" style="justify-content:center">
+    <img class="brandmark" src="/logo.png" alt="OpenMAD"
+         onerror="this.replaceWith(Object.assign(document.createElement('h1'),
+                                                 {textContent:'OpenMAD'}))"></div>
+
+  <div class="hero">
+    <h1>Your keyboard, on your machine.</h1>
+    <p class="tag">A local driver for Madlions Hall-effect keyboards. Everything
+      the official web tool does, plus named profiles and automatic switching
+      when you change game.</p>
+  </div>
+
+  <div class="panel devpanel">
+    <div class="boarddeco" id="board" aria-hidden="true"></div>
+    <div class="devbody">
+      <div class="status"><span class="led off" id="led"></span>
+        <strong id="dev-title">Looking for your keyboard…</strong></div>
+      <div class="sub" id="dev-note" style="margin:10px auto 0">
+        Scanning USB HID for vendor 0x373b.</div>
+      <dl id="dev-info"></dl>
+      <div class="row" style="justify-content:center; margin-top:22px">
+        <button class="primary" id="open" disabled>Open the configurator</button>
+        <button id="recheck">Re-scan</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <h3>Profiles that follow you</h3>
+      <p>Bind a profile to one or more games. It loads when they take focus and
+         falls back to your default when you close them.</p>
+    </div>
+    <div class="card">
+      <h3>Kind to your keyboard</h3>
+      <p>Switching applies settings without writing to flash, so it costs none
+         of the memory's limited write cycles. Only you decide when to save.</p>
+    </div>
+    <div class="card">
+      <h3>Nothing leaves your PC</h3>
+      <p>No account, no cloud, no telemetry. Profiles are plain files you can
+         read, back up and share.</p>
+    </div>
+  </div>
+
+  <div class="panel" style="text-align:center; margin-top:16px">
+    <h3 style="margin:0 0 8px">Free and open source</h3>
+    <div class="sub" style="margin:0 auto 16px">
+      Built by reverse-engineering the official configurator, and given away.
+      If it saved you some trouble, you can buy me a coffee.</div>
+    <a class="btn kofi" href="https://ko-fi.com/acciaw" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor" d="M4.2 4.6h13.1c.55 0 1 .45 1 1v1.15h1.3
+          a3.85 3.85 0 0 1 0 7.7h-1.62A6.6 6.6 0 0 1 11.7 19H8.45
+          A5.25 5.25 0 0 1 3.2 13.75V5.6c0-.55.45-1 1-1Zm14.1 4.45v3.85h1.3
+          a1.93 1.93 0 0 0 0-3.85h-1.3Z"/>
+        <path fill="#fff" d="M7.65 8.2c1-.9 2.4-.6 3.02.22.62-.82 2.02-1.12 3.02-.22
+          .92.85.72 2.3-.18 3.2-.72.72-1.9 1.6-2.6 2.1a.4.4 0 0 1-.5 0
+          c-.7-.5-1.88-1.38-2.6-2.1-.9-.9-1.08-2.35-.16-3.2Z"/>
+      </svg>
+      Support me on Ko-fi</a>
+  </div>
+
+  <div class="footer">
+    OpenMAD is not affiliated with or endorsed by the manufacturer.</div>
+</div>
+<div id="toast"></div>
+<script>
+
+const LAYOUT_65=[
+ [[0,0,1],[0,1,1],[0,2,1],[0,3,1],[0,4,1],[0,5,1],[0,6,1],[0,7,1],[0,8,1],[0,9,1],
+  [0,10,1],[0,11,1],[0,12,1],[0,13,2],[0,14,1]],
+ [[1,0,1.5],[1,1,1],[1,2,1],[1,3,1],[1,4,1],[1,5,1],[1,6,1],[1,7,1],[1,8,1],[1,9,1],
+  [1,10,1],[1,11,1],[1,12,1],[1,13,1.5],[1,14,1]],
+ [[2,0,1.75],[2,1,1],[2,2,1],[2,3,1],[2,4,1],[2,5,1],[2,6,1],[2,7,1],[2,8,1],[2,9,1],
+  [2,10,1],[2,11,1],[2,13,2.25],[2,14,1]],
+ [[3,0,2.25],[3,2,1],[3,3,1],[3,4,1],[3,5,1],[3,6,1],[3,7,1],[3,8,1],[3,9,1],[3,10,1],
+  [3,11,1],[3,12,1.75],[3,13,1],[3,14,1]],
+ [[4,0,1.25],[4,1,1.25],[4,2,1.25],[4,6,6.25],[4,9,1],[4,10,1],[4,11,1],[4,12,1],
+  [4,13,1],[4,14,1]],
+];
+const LAYOUT_60=[
+ [[0,0,1],[0,1,1],[0,2,1],[0,3,1],[0,4,1],[0,5,1],[0,6,1],[0,7,1],[0,8,1],[0,9,1],
+  [0,10,1],[0,11,1],[0,12,1],[0,13,2]],
+ [[1,0,1.5],[1,1,1],[1,2,1],[1,3,1],[1,4,1],[1,5,1],[1,6,1],[1,7,1],[1,8,1],[1,9,1],
+  [1,10,1],[1,11,1],[1,12,1],[1,13,1.5]],
+ [[2,0,1.75],[2,1,1],[2,2,1],[2,3,1],[2,4,1],[2,5,1],[2,6,1],[2,7,1],[2,8,1],[2,9,1],
+  [2,10,1],[2,11,1],[2,13,2.25]],
+ [[3,0,2.25],[3,2,1],[3,3,1],[3,4,1],[3,5,1],[3,6,1],[3,7,1],[3,8,1],[3,9,1],[3,10,1],
+  [3,11,1],[3,13,2.75]],
+ [[4,0,1.25],[4,1,1.25],[4,2,1.25],[4,6,6.25],[4,10,1.25],[4,11,1.25],[4,12,1.25],
+  [4,13,1.25]],
+];
+/* Anything else on this controller is a macropad; a plain grid is the honest
+   default for a board whose physical arrangement nobody here has seen. */
+function gridLayout(cols){
+  const out=[];
+  for(let r=0;r<5;r++){const row=[];for(let c=0;c<cols;c++)row.push([r,c,1]);out.push(row);}
+  return out;
+}
+function layoutFor(cols){
+  return cols===15?LAYOUT_65:cols===14?LAYOUT_60:gridLayout(cols||15);
+}
+/* Fallback cap legends, used only where there is no keymap to read from -- the
+   home page. Keyed by column count, since the right-hand columns of a 60% and a
+   65% carry different keys. */
+const LEGEND_STATIC_65={
+ "0,0":"Esc","0,13":"Backspace","0,14":"Del",
+ "1,0":"Tab","1,13":"\\","1,14":"PgUp",
+ "2,0":"Caps","2,13":"Enter","2,14":"PgDn",
+ "3,0":"Shift","3,12":"Shift","3,13":"↑","3,14":"End",
+ "4,0":"Ctrl","4,1":"Win","4,2":"Alt","4,6":"","4,9":"Alt","4,10":"Fn",
+ "4,11":"Ctrl","4,12":"←","4,13":"↓","4,14":"→",
+};
+const LEGEND_STATIC_60={
+ "0,0":"Esc","0,13":"Backspace",
+ "1,0":"Tab","1,13":"\\",
+ "2,0":"Caps","2,13":"Enter",
+ "3,0":"Shift","3,13":"Shift",
+ "4,0":"Ctrl","4,1":"Win","4,2":"Alt","4,6":"","4,10":"Alt","4,11":"Fn",
+ "4,12":"Menu","4,13":"Ctrl",
+};
+const ROW1="1234567890-=", ROW2="QWERTYUIOP[]", ROW3="ASDFGHJKL;'", ROW4="ZXCVBNM,./";
+function staticLegend(r,c,cols){
+  const table=cols===14?LEGEND_STATIC_60:LEGEND_STATIC_65;
+  const k=`${r},${c}`;
+  if(k in table)return table[k];
+  if(r===0&&c>=1&&c<=12)return ROW1[c-1]||"";
+  if(r===1&&c>=1&&c<=12)return ROW2[c-1]||"";
+  if(r===2&&c>=1&&c<=11)return ROW3[c-1]||"";
+  if(r===3&&c>=2&&c<=11)return ROW4[c-2]||"";
+  return "";
+}
+/* A non-interactive board, same markup and metrics as the configurator's. */
+function staticBoardHTML(cols){
+  cols=+cols||15;
+  const rows=layoutFor(cols).map(row=>{
+    const caps=row.map(([r,c,w])=>
+      `<div class="kcap" style="width:calc(var(--u) * ${w} - 5px)"
+        ><span class="lbl">${staticLegend(r,c,cols)}</span></div>`).join("");
+    return `<div class="krow">${caps}</div>`;
+  }).join("");
+  return `<div class="board">${rows}
+    <div class="bezel"><span class="kbrand">MADLIONS</span></div></div>`;
+}
+
+/* Drawn once at the default geometry so the page is never empty, then redrawn
+   for the board that actually answered. A 60% owner was otherwise shown a 65%
+   here regardless of what was plugged in. */
+let boardCols = 0;
+function drawBoard(cols) {
+  cols = +cols || 15;
+  if (cols === boardCols) return;
+  boardCols = cols;
+  document.getElementById("board").innerHTML = staticBoardHTML(cols);
+}
+drawBoard(15);
+function toast(msg, bad) {
+  const t = document.createElement("div");
+  t.className = "toast" + (bad ? " bad" : ""); t.textContent = msg;
+  document.getElementById("toast").appendChild(t);
+  setTimeout(() => t.remove(), 4200);
+}
+async function check() {
+  const led = document.getElementById("led");
+  const title = document.getElementById("dev-title");
+  const note = document.getElementById("dev-note");
+  const info = document.getElementById("dev-info");
+  const open = document.getElementById("open");
+  try {
+    const d = await (await fetch("/api/device")).json();
+    if (d.present) {
+      led.className = "led on";
+      // Whatever board actually answered, not the one this was written for.
+      title.textContent = (d.board || "Keyboard") + " connected";
+      note.textContent = d.verified_board
+        ? "Raw HID config interface found on usage page 0xff60."
+        : (d.known_board
+            ? "Recognised, but not yet confirmed on this model — settings are "
+              + "read-only until it is. See Other Settings to help verify it."
+            : "This board is not in the supported list. It shares the vendor's "
+              + "config interface, so it opens read-only.");
+      if (d.cols) drawBoard(d.cols);
+      const geo = d.rows && d.cols
+        ? `${d.rows} × ${d.cols} (${d.total_keys} keys)` : "-";
+      info.innerHTML =
+        `<dt>Board</dt><dd>${d.board ?? "-"}</dd>` +
+        `<dt>Matrix</dt><dd>${geo}</dd>` +
+        `<dt>Product</dt><dd>${d.product ?? "-"}</dd>` +
+        `<dt>Manufacturer</dt><dd>${d.manufacturer ?? "-"}</dd>` +
+        `<dt>VID:PID</dt><dd>${d.vendor_id}:${d.product_id}</dd>`;
+      open.disabled = false;
+    } else {
+      led.className = "led off";
+      title.textContent = d.bootloader ? "Keyboard is in bootloader mode"
+                                       : "No Madlions keyboard detected";
+      note.textContent = d.bootloader
+        ? "Unplug and replug it to return to normal operation."
+        : (d.reason || "Connect the keyboard directly, not through a KVM.");
+      info.innerHTML =
+        `<dt>Looking for</dt><dd>${d.vendor_id} (${d.supported_boards ?? 0} boards)</dd>`;
+      open.disabled = true;
+    }
+  } catch (e) {
+    led.className = "led off";
+    title.textContent = "Driver not reachable";
+    note.textContent = "Is OpenMAD still running?";
+    open.disabled = true;
+  }
+}
+document.getElementById("open").onclick = () => location.href = "/hud";
+document.getElementById("recheck").onclick = () => { toast("Re-scanning…"); check(); };
+check(); setInterval(check, 3000);
+</script>
+</body></html>

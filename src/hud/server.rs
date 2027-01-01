@@ -19,6 +19,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+use crate::paths;
 use crate::updater::{check_for_update, frozen_install_supported, Updater};
 use crate::version::{app_version, github_repo};
 
@@ -267,11 +268,18 @@ pub fn serve_http(
 /// HTTP/1.0 (une connexion par requête) ; les navigateurs se reconnectent
 /// sans le remarquer.
 fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: &str) {
-    let resp = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+    respond_bytes(stream, status, content_type, body.as_bytes());
+}
+
+/// Variante binaire : les assets PNG/ICO ne sont pas de l'UTF-8 valide
+/// (Python : `self._send(200, asset.read_bytes(), kind)`).
+fn respond_bytes(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
-    let _ = stream.write_all(resp.as_bytes());
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(body);
     let _ = stream.flush();
 }
 
@@ -529,9 +537,32 @@ fn handle_get(
 ) {
     match req.path.as_str() {
         "/" | "/index.html" => {
-            // Dashboard HTML embarqué.
-            let html = include_str!("../../assets/hud_dashboard.html");
+            // Page d'accueil embarquée (Python : `PAGE_HOME`, composition
+            // statique de CSS + BOARD_CSS + BOARD_JS — extraite verbatim
+            // dans assets/home.html par le portage du lot 2b-2b).
+            let html = include_str!("../../assets/home.html");
             respond(stream, "200 OK", "text/html; charset=utf-8", html);
+        }
+        "/hud" => {
+            // Dashboard complet (Python : `PAGE_HUD` → assets/hud.html).
+            let html = include_str!("../../assets/hud.html");
+            respond(stream, "200 OK", "text/html; charset=utf-8", html);
+        }
+        "/logo.png" | "/icon.png" | "/icon.ico" => {
+            // Branding lu à l'exécution depuis assets_dir() (bundle pour le
+            // versionné, repo en dev). Fichier absent → 404 corps vide, la
+            // page gère elle-même (Python : identique).
+            let name = req.path.trim_start_matches('/');
+            let asset = paths::assets_dir().join(name);
+            let kind = if name.ends_with(".png") {
+                "image/png"
+            } else {
+                "image/x-icon"
+            };
+            match std::fs::read(&asset) {
+                Ok(bytes) => respond_bytes(stream, "200 OK", kind, &bytes),
+                Err(_) => respond_bytes(stream, "404 Not Found", "image/png", b""),
+            }
         }
         // Alias Rust conservés du lot 2a. Python sert la même donnée via
         // `/api/state` (+ `onboard`, lot 2b-2).
