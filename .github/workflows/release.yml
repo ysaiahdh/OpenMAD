@@ -53,16 +53,36 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - >> "$GITHUB_OUTPUT" <<'PY'
-          import configparser
-          c = configparser.ConfigParser()
-          c.read("version.ini", encoding="utf-8")
-          print(f"name={c['app']['name']}")
-          print(f"version={c['app']['version']}")
-          print(f"tag=v{c['app']['version']}")
-          PY
+          # Lecture des clés [app] de version.ini sans Python (le portage Rust
+          # supprime toute dépendance interpreter) : awk suit la section
+          # courante et découpe sur le premier « = », comme configparser.
+          read_ini() {
+            awk -v section="[$1]" -v key="$2" '
+              /^\[/ { in_sec = ($0 == section); next }
+              in_sec {
+                eq = index($0, "=")
+                if (eq > 0) {
+                  k = substr($0, 1, eq - 1)
+                  gsub(/^[ \t]+|[ \t]+$/, "", k)
+                  if (k == key) {
+                    v = substr($0, eq + 1)
+                    gsub(/^[ \t]+|[ \t]+$/, "", v)
+                    print v
+                    exit
+                  }
+                }
+              }
+            ' version.ini
+          }
+          name=$(read_ini app name)
+          version=$(read_ini app version)
+          {
+            echo "name=$name"
+            echo "version=$version"
+            echo "tag=v$version"
+          } >> "$GITHUB_OUTPUT"
 
-          tag="v$(python3 -c "import configparser;c=configparser.ConfigParser();c.read('version.ini',encoding='utf-8');print(c['app']['version'])")"
+          tag="v$version"
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             echo "$tag already exists - nothing to release."
             echo "needed=false" >> "$GITHUB_OUTPUT"
