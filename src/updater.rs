@@ -12,7 +12,7 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
@@ -82,6 +82,9 @@ pub enum UpdaterError {
 
     #[error("échec de l'installeur : {0}")]
     Execution(String),
+
+    #[error("état d'installation invalide : {0}")]
+    InvalidState(String),
 }
 
 /// Asset exécutable sélectionné pour la mise à jour.
@@ -386,6 +389,428 @@ pub fn launch_installer(installer: &Path, restart_exe: Option<&Path>) -> Result<
     }
 }
 
+// ---------------------------------------------------------------------------
+// `Updater` haut niveau : machine à états + progression pollable.
+//
+// Équivalent Rust de la classe `Updater` de `src/mad68/updater.py`. L'API bas
+// niveau (`check_for_update`, `download_asset`, `launch_installer`) reste
+// publique et sans état ; `Updater` orchestre ces primitives dans un flux
+// thread-safe :
+//
+//   Idle → Checking → Available → Downloading → Ready → Installing
+//                    ↘ (à jour) Idle                  ↘ Error (à tout moment)
+// ---------------------------------------------------------------------------
+
+/// États du cycle de vie d'une mise à jour.
+///
+/// Les chaînes correspondent aux états Python (`idle`, `downloading`,
+/// `ready`, `installing`, `error`), plus `checking` et `available` pour
+/// exposer la vérification dans l'interface (tray).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UpdaterState {
+    /// Au repos : aucune vérification ni téléchargement en cours.
+    Idle,
+    /// Vérification de la dernière release GitHub en cours.
+    Checking,
+    /// Une version plus récente avec installeur téléchargeable est disponible.
+    Available,
+    /// Téléchargement de l'installeur en cours (progression dans `done`/`total`).
+    Downloading,
+    /// Installeur téléchargé et vérifié, prêt à être lancé.
+    Ready,
+    /// Launcher Inno Setup démarré : l'application doit se fermer.
+    Installing,
+    /// Une étape a échoué ; `UpdaterSnapshot::error` porte le message.
+    Error,
+}
+
+impl UpdaterState {
+    /// Représentation textuelle alignée sur les états Python.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UpdaterState::Idle => "idle",
+            UpdaterState::Checking => "checking",
+            UpdaterState::Available => "available",
+            UpdaterState::Downloading => "downloading",
+            UpdaterState::Ready => "ready",
+            UpdaterState::Installing => "installing",
+            UpdaterState::Error => "error",
+        }
+    }
+}
+
+/// Photographie immuable de l'`Updater`, prête à l'affichage.
+///
+/// Miroir de `snapshot_locked()` de Python : l'UI (tray, HUD) n'a besoin que
+/// de sérialiser cette structure ; la progression est déjà convertie en
+/// pourcentage entier borné à 100.
+#[derive(Debug, Clone, Serialize)]
+pub struct UpdaterSnapshot {
+    /// État courant (`UpdaterState::as_str`).
+    pub state: String,
+    /// Dernier message d'erreur, vide si aucune.
+    pub error: String,
+    /// Octets téléchargés (atomique, mis à jour par le thread de download).
+    pub done: u64,
+    /// Octets attendus (`ReleaseAsset::size`), 0 si inconnu.
+    pub total: u64,
+    /// Progression en pourcentage (0..=100), 0 si `total` est inconnu.
+    pub percent: u64,
+    /// Version cible (ex: `v1.2.0`), vide tant qu'aucune vérification n'a réussi.
+    pub version: String,
+    /// Nom du fichier installeur téléchargé, vide tant que non téléchargé.
+    pub file: String,
+}
+
+/// État interne protégé par le mutex de [`Updater`].
+struct UpdaterInner {
+    state: UpdaterState,
+    error: String,
+    version: String,
+    asset: Option<ReleaseAsset>,
+    path: Option<PathBuf>,
+}
+
+/// Orchestrateur de mise à jour thread-safe.
+///
+/// Tout l'état tient dans un seul `Mutex<UpdaterInner>` ; la progression du
+/// téléchargement vit dans deux atomiques (`done`/`total`) pour que l'UI
+/// puisse l'interroger sans acquérir le mutex. Le téléchargement lui-même
+/// tourne dans un thread dédié lancé par [`Updater::start`], qui écrit son
+/// résultat (chemin ou erreur) dans l'état partagé à sa fin.
+pub struct Updater {
+    inner: Arc<Mutex<UpdaterInner>>,
+    done: Arc<AtomicU64>,
+    total: Arc<AtomicU64>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Updater {
+    /// Crée un `Updater` au repos (`Idle`, progression à zéro).
+    pub fn new() -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(UpdaterInner {
+                state: UpdaterState::Idle,
+                error: String::new(),
+                version: String::new(),
+                asset: None,
+                path: None,
+            })),
+            done: Arc::new(AtomicU64::new(0)),
+            total: Arc::new(AtomicU64::new(0)),
+            stop: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// État courant de la machine.
+    pub fn state(&self) -> UpdaterState {
+        self.lock_inner().state
+    }
+
+    /// Photographie complète (état + progression + version + fichier).
+    pub fn snapshot(&self) -> UpdaterSnapshot {
+        let inner = self.lock_inner();
+        let done = self.done.load(Ordering::Relaxed);
+        let total = self.total.load(Ordering::Relaxed);
+        Self::build_snapshot(&inner, done, total)
+    }
+
+    fn lock_inner(&self) -> std::sync::MutexGuard<'_, UpdaterInner> {
+        // Un panique dans un thread précédent ne doit pas bloquer l'UI :
+        // on récupère l'état même si le mutex est « poisoné ».
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn build_snapshot(inner: &UpdaterInner, done: u64, total: u64) -> UpdaterSnapshot {
+        // Pourcentage borné : `checked_div` couvre le total inconnu (0) et le
+        // saturating évite tout débordement si `done` dérive au-delà de
+        // `total` ; l'UI ne doit jamais afficher > 100.
+        let percent = done
+            .saturating_mul(100)
+            .checked_div(total)
+            .unwrap_or(0)
+            .min(100);
+        UpdaterSnapshot {
+            state: inner.state.as_str().to_string(),
+            error: inner.error.clone(),
+            done,
+            total,
+            percent: percent.min(100),
+            version: inner.version.clone(),
+            file: inner
+                .path
+                .as_ref()
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        }
+    }
+
+    // --- Transitions pures de la machine à états ---------------------------
+    // Exposées publiquement pour que le tray (ou les tests) puisse piloter le
+    // cycle de vérification sans refaire de requête réseau.
+
+    /// `Idle`/`Available`/`Error` → `Checking`.
+    ///
+    /// Un état « occupé » (`Downloading`, `Installing`, `Ready`, déjà
+    /// `Checking`) est conservé : une vérification ne doit jamais écraser un
+    /// téléchargement ou une installation en cours. Renvoie l'état effectif.
+    pub fn begin_check(&self) -> UpdaterState {
+        let mut inner = self.lock_inner();
+        match inner.state {
+            UpdaterState::Idle | UpdaterState::Available | UpdaterState::Error => {
+                inner.state = UpdaterState::Checking;
+                inner.error.clear();
+                UpdaterState::Checking
+            }
+            other => other,
+        }
+    }
+
+    /// `Checking` → `Available` (mise à jour + asset présents) ou `Idle` (à jour).
+    ///
+    /// Hors `Checking`, l'appel est sans effet (garde anti-course : un
+    /// téléchargement démarré entre-temps ne doit pas être écrasé).
+    /// Renvoie l'état effectif.
+    pub fn finish_check(&self, result: &ReleaseCheckResult) -> UpdaterState {
+        let mut inner = self.lock_inner();
+        if inner.state != UpdaterState::Checking {
+            return inner.state;
+        }
+        inner.version = result.latest_version.clone();
+        if result.has_update && result.asset.is_some() {
+            inner.asset = result.asset.clone();
+            inner.state = UpdaterState::Available;
+        } else {
+            // Pas de release plus récente, ou aucune asset installeur :
+            // retour au repos sans garder d'asset périmé.
+            inner.asset = None;
+            inner.state = UpdaterState::Idle;
+        }
+        inner.state
+    }
+
+    /// Transition vers `Error` avec le message fourni, depuis n'importe quel
+    /// état (Python : `self._state = "error"; self._error = str(exc)`).
+    pub fn fail(&self, message: impl Into<String>) -> UpdaterState {
+        let mut inner = self.lock_inner();
+        inner.state = UpdaterState::Error;
+        inner.error = message.into();
+        inner.state
+    }
+
+    // --- Flux asynchrones ---------------------------------------------------
+
+    /// Démarre le téléchargement de `asset` dans un thread dédié.
+    ///
+    /// Garde (miroir de `Updater.start()` de Python) :
+    /// - `Downloading`/`Installing` : renvoie la photographie courante sans
+    ///   relancer (deux téléchargements simultanés corrompraient le `.part`)
+    ///   ;
+    /// - `Ready` avec fichier toujours sur disque : idempotent, renvoie la
+    ///   photographie courante.
+    ///
+    /// Le thread appelant [`download_asset`] avec le drapeau d'arrêt et le
+    /// compteur de progression partagés, puis bascule l'état en `Ready`
+    /// (chemin écrit) ou `Error` (message). Renvoie la photographie au
+    /// démarrage (état `Downloading`, progression à zéro).
+    pub fn start(
+        &self,
+        asset: ReleaseAsset,
+        version: &str,
+    ) -> Result<UpdaterSnapshot, UpdaterError> {
+        {
+            let mut inner = self.lock_inner();
+            match inner.state {
+                UpdaterState::Downloading | UpdaterState::Installing => {
+                    return Ok(Self::build_snapshot(
+                        &inner,
+                        self.done.load(Ordering::Relaxed),
+                        self.total.load(Ordering::Relaxed),
+                    ));
+                }
+                // Garde en condition de match : `Ready` avec fichier toujours
+                // sur disque = idempotent. `Ready` sans fichier retombe dans
+                // `_` et relance un téléchargement propre.
+                UpdaterState::Ready if inner.path.as_ref().is_some_and(|p| p.is_file()) => {
+                    return Ok(Self::build_snapshot(
+                        &inner,
+                        self.done.load(Ordering::Relaxed),
+                        self.total.load(Ordering::Relaxed),
+                    ));
+                }
+                _ => {}
+            }
+            inner.state = UpdaterState::Downloading;
+            inner.error.clear();
+            inner.version = version.to_string();
+            inner.asset = Some(asset.clone());
+            inner.path = None;
+        }
+
+        // Remise à zéro de la progression AVANT de lancer le thread : le
+        // premier `snapshot()` de l'UI doit lire 0 octet sur un total connu,
+        // jamais un résidu d'un téléchargement précédent.
+        self.done.store(0, Ordering::Relaxed);
+        self.total.store(asset.size, Ordering::Relaxed);
+        self.stop.store(false, Ordering::Relaxed);
+
+        // Le thread de téléchargement capture des clones `Arc` : il écrit son
+        // résultat dans l'état partagé à sa fin.
+        let inner = self.inner.clone();
+        let done = self.done.clone();
+        let stop = self.stop.clone();
+        std::thread::spawn(move || {
+            // `download_asset` valide l'hôte et le nom d'installeur de façon
+            // synchrone, avant tout accès réseau : un asset invalide échoue
+            // donc immédiatement et de façon déterministe.
+            let result = download_asset(&asset, Some(stop), Some(done));
+            let mut inner = inner.lock().unwrap_or_else(|e| e.into_inner());
+            match result {
+                Ok(path) => {
+                    inner.state = UpdaterState::Ready;
+                    inner.path = Some(path);
+                }
+                Err(e) => {
+                    inner.state = UpdaterState::Error;
+                    inner.error = e.to_string();
+                }
+            }
+        });
+
+        Ok(self.snapshot())
+    }
+
+    /// Demande l'arrêt du téléchargement en cours (idempotent).
+    ///
+    /// Le thread de download surveille ce drapeau entre deux chunks : il
+    /// supprime le `.part` inachevé et bascule l'état en `Error`.
+    pub fn cancel_download(&self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+
+    /// Installe la mise à jour téléchargée puis relance l'application.
+    ///
+    /// Miroir de `Updater.install()` de Python :
+    /// - garde : état `Ready` obligatoire et fichier présent sur disque,
+    ///   sinon `UpdaterError::InvalidState` **sans mutation d'état** ;
+    /// - passe l'état en `Installing` (dans le même critique que la garde) ;
+    /// - [`launch_installer`] écrit le script batch et attend sa confirmation
+    ///   (~5 s max) ; en cas d'échec, l'état passe en `Error` ;
+    /// - `on_exit` est appelé ~1 s après le lancement réussi (Python :
+    ///   `threading.Timer(1.0, on_exit)`) — typiquement pour fermer l'app
+    ///   afin que le launcher puisse remplacer l'exécutable.
+    pub fn install(
+        &self,
+        on_exit: Option<Box<dyn Fn() + Send + 'static>>,
+    ) -> Result<(), UpdaterError> {
+        let path = {
+            let mut inner = self.lock_inner();
+            if inner.state != UpdaterState::Ready {
+                return Err(UpdaterError::InvalidState(
+                    "aucune mise à jour téléchargée à installer".to_string(),
+                ));
+            }
+            // Clone du chemin avant mutation : l'emprunteur immutable sur
+            // `inner.path` doit être libéré avant d'écrire `inner.state`.
+            let candidate = inner.path.clone();
+            match candidate {
+                Some(p) if p.is_file() => {
+                    inner.state = UpdaterState::Installing;
+                    p
+                }
+                _ => {
+                    return Err(UpdaterError::InvalidState(
+                        "l'installeur téléchargé n'existe plus sur disque".to_string(),
+                    ));
+                }
+            }
+        };
+
+        // Seule une installation « gelée » (installeur officiel) peut se
+        // relancer elle-même : en mode dev (checkout source), le launcher n'a
+        // pas d'exécutable à relancer (Python : `sys.executable if sys.frozen`).
+        let restart = if crate::paths::is_frozen() {
+            std::env::current_exe().ok()
+        } else {
+            None
+        };
+
+        match launch_installer(&path, restart.as_deref()) {
+            Ok(()) => {
+                if let Some(cb) = on_exit {
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_secs(1));
+                        cb();
+                    });
+                }
+                Ok(())
+            }
+            Err(e) => {
+                self.fail(e.to_string());
+                Err(e)
+            }
+        }
+    }
+
+    /// Force l'état en `Downloading` sans lancer de thread.
+    ///
+    /// Utilitaire de test : permet de vérifier les gardes de [`Updater::start`]
+    /// (pas de double téléchargement) sans dépendance réseau.
+    #[cfg(test)]
+    fn mark_downloading(&self, asset: ReleaseAsset, version: &str) {
+        let mut inner = self.lock_inner();
+        inner.state = UpdaterState::Downloading;
+        inner.error.clear();
+        inner.version = version.to_string();
+        inner.asset = Some(asset.clone());
+        inner.path = None;
+        self.done.store(0, Ordering::Relaxed);
+        self.total.store(asset.size, Ordering::Relaxed);
+    }
+
+    /// Force l'état en `Ready` avec un chemin donné. Utilitaire de test.
+    #[cfg(test)]
+    fn mark_ready(&self, path: PathBuf) {
+        let mut inner = self.lock_inner();
+        inner.state = UpdaterState::Ready;
+        inner.path = Some(path);
+    }
+}
+
+impl Default for Updater {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// L'installation automatique (remplacement de l'exécutable via l'installeur
+/// Inno Setup) n'a de sens que pour une installation « gelée ».
+///
+/// Équivalent de `frozen_install_supported()` de Python : en mode dev
+/// (checkout source lancé via cargo), la mise à jour passe par git/cargo, pas
+/// par l'installeur. Renvoie `(true, "")` si supporté, sinon
+/// `(false, <message explicatif>)`.
+pub fn frozen_install_supported() -> (bool, String) {
+    install_supported_for(crate::paths::is_frozen())
+}
+
+/// Cœur testable de [`frozen_install_supported`], indépendant de l'environnement.
+fn install_supported_for(frozen: bool) -> (bool, String) {
+    if frozen {
+        (true, String::new())
+    } else {
+        (
+            false,
+            "Mise à jour automatique indisponible : OpenMAD s'exécute depuis un \
+             checkout source (mode développement). Mettez à jour via git/cargo, \
+             ou installez la release officielle."
+                .to_string(),
+        )
+    }
+}
+
 /// Calcule la somme de contrôle SHA-256 d'un tampon d'octets au format hexadécimal.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut hasher = Sha256Hasher::new();
@@ -598,5 +1023,156 @@ mod tests {
             h.finalize_hex(),
             "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
         );
+    }
+
+    // --- Updater : machine à états et gardes (lot 3) ------------------------
+
+    fn test_asset(url: &str) -> ReleaseAsset {
+        ReleaseAsset {
+            name: "OpenMAD-Setup-9.9.9.exe".to_string(),
+            url: url.to_string(),
+            size: 4096,
+            digest: String::new(),
+        }
+    }
+
+    fn check_result(has_update: bool, asset: Option<ReleaseAsset>) -> ReleaseCheckResult {
+        ReleaseCheckResult {
+            has_update,
+            current_version: "1.1.4".to_string(),
+            latest_version: "v9.9.9".to_string(),
+            asset,
+            release_url: String::new(),
+        }
+    }
+
+    #[test]
+    fn updater_state_strings_match_python() {
+        // Les chaînes doivent rester identiques aux états de `src/mad68/updater.py`.
+        assert_eq!(UpdaterState::Idle.as_str(), "idle");
+        assert_eq!(UpdaterState::Downloading.as_str(), "downloading");
+        assert_eq!(UpdaterState::Ready.as_str(), "ready");
+        assert_eq!(UpdaterState::Installing.as_str(), "installing");
+        assert_eq!(UpdaterState::Error.as_str(), "error");
+        assert_eq!(UpdaterState::Checking.as_str(), "checking");
+        assert_eq!(UpdaterState::Available.as_str(), "available");
+    }
+
+    #[test]
+    fn updater_state_machine_transitions() {
+        let up = Updater::new();
+        assert_eq!(up.state(), UpdaterState::Idle);
+        assert_eq!(up.snapshot().state, "idle");
+        assert_eq!(up.snapshot().percent, 0);
+
+        // Vérification sans mise à jour : Checking → Idle.
+        assert_eq!(up.begin_check(), UpdaterState::Checking);
+        assert_eq!(
+            up.finish_check(&check_result(false, None)),
+            UpdaterState::Idle
+        );
+
+        // Vérification avec mise à jour : → Available, version + asset mémorisés.
+        let asset = test_asset(
+            "https://github.com/Acciaw/OpenMAD/releases/download/v9.9.9/OpenMAD-Setup-9.9.9.exe",
+        );
+        assert_eq!(up.begin_check(), UpdaterState::Checking);
+        assert_eq!(
+            up.finish_check(&check_result(true, Some(asset.clone()))),
+            UpdaterState::Available
+        );
+        let snap = up.snapshot();
+        assert_eq!(snap.version, "v9.9.9");
+        assert_eq!(snap.file, "", "le fichier n'est connu qu'après téléchargement");
+
+        // Erreur quel que soit l'état de départ.
+        assert_eq!(up.fail("réseau hors ligne"), UpdaterState::Error);
+        assert_eq!(up.snapshot().error, "réseau hors ligne");
+    }
+
+    #[test]
+    fn updater_begin_check_rejects_busy_states() {
+        let up = Updater::new();
+        up.mark_downloading(test_asset("https://github.com/x/OpenMAD-Setup-9.9.9.exe"), "9.9.9");
+        // État occupé : begin_check ne doit pas détourner l'état.
+        assert_eq!(up.begin_check(), UpdaterState::Downloading);
+        assert_eq!(up.state(), UpdaterState::Downloading);
+    }
+
+    #[test]
+    fn updater_start_guard_no_double_download() {
+        let up = Updater::new();
+        let asset = test_asset("https://objects.githubusercontent.com/a/OpenMAD-Setup-9.9.9.exe");
+        up.mark_downloading(asset.clone(), "9.9.9");
+        up.done.store(100, Ordering::Relaxed);
+        // start() pendant un téléchargement : renvoie la photographie courante
+        // sans relancer ni écraser la progression.
+        let snap = up
+            .start(test_asset("https://objects.githubusercontent.com/b/OpenMAD-Setup-8.8.8.exe"), "8.8.8")
+            .unwrap();
+        assert_eq!(snap.state, "downloading");
+        assert_eq!(snap.done, 100);
+        assert_eq!(up.total.load(Ordering::Relaxed), asset.size);
+    }
+
+    #[test]
+    fn updater_start_bad_host_fails_to_error() {
+        let up = Updater::new();
+        // Hôte interdit : `download_asset` refuse de façon synchrone avant tout
+        // accès réseau, l'échec est donc déterministe et hors-ligne.
+        let bad = test_asset("https://evil.example.com/OpenMAD-Setup-9.9.9.exe");
+        let snap = up.start(bad, "9.9.9").unwrap();
+        assert_eq!(snap.state, "downloading"); // le thread vient d'être lancé
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        while up.state() != UpdaterState::Error && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(up.state(), UpdaterState::Error);
+        assert!(up.snapshot().error.contains("hôte non autorisé"));
+    }
+
+    #[test]
+    fn updater_install_guards() {
+        let up = Updater::new();
+        // Idle : rien de téléchargé, et la garde ne mute pas l'état.
+        let err = up.install(None).unwrap_err();
+        assert!(matches!(err, UpdaterError::InvalidState(_)));
+        assert_eq!(up.state(), UpdaterState::Idle);
+
+        // Ready mais fichier absent : pas de lancement d'installeur, état inchangé.
+        up.mark_ready(std::env::temp_dir().join("OpenMAD-inexistant-9.9.9.exe"));
+        let err = up.install(None).unwrap_err();
+        assert!(matches!(err, UpdaterError::InvalidState(_)));
+        assert_eq!(up.state(), UpdaterState::Ready);
+    }
+
+    #[test]
+    fn updater_percent_is_computed_and_capped() {
+        let up = Updater::new();
+        let asset = test_asset("https://github.com/x/OpenMAD-Setup-9.9.9.exe"); // 4096 octets
+        up.mark_downloading(asset, "9.9.9");
+        assert_eq!(up.total.load(Ordering::Relaxed), 4096);
+        up.done.store(2048, Ordering::Relaxed);
+        assert_eq!(up.snapshot().percent, 50);
+        up.done.store(9999, Ordering::Relaxed); // dépassement : borné à 100
+        assert_eq!(up.snapshot().percent, 100);
+    }
+
+    #[test]
+    fn updater_cancel_sets_stop_flag() {
+        let up = Updater::new();
+        assert!(!up.stop.load(Ordering::Relaxed));
+        up.cancel_download();
+        assert!(up.stop.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn frozen_install_supported_reason() {
+        let (ok, why) = install_supported_for(true);
+        assert!(ok);
+        assert!(why.is_empty());
+        let (ok, why) = install_supported_for(false);
+        assert!(!ok);
+        assert!(why.contains("git"));
     }
 }

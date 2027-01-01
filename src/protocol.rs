@@ -532,6 +532,34 @@ pub const LED_CHANNEL_ORDER: LedOrder = LedOrder::Rgb;
 /// un clavier globalement plus sombre. `[1.0, 1.0, 1.0]` désactive tout.
 pub const LED_CHANNEL_GAIN: [f64; 3] = [1.0, 0.23, 0.27];
 
+/// Override temps du gain par canal.
+///
+/// Miroir du global de module `LED_CHANNEL_GAIN` que `hud.py` réassigne dans
+/// `POST /api/led-gain` (« changing the module global takes effect on the very
+/// next write »). `None` = la constante de compilation s'applique.
+///
+/// Différence assumée avec Python : `_persist_gain` réécrit le source de
+/// `protocol.py` pour survivre au redémarrage ; ici la persistance est un
+/// fichier `led_gain.json` à côté des profils, rechargé au démarrage
+/// (`hud::load_persisted_gain`).
+static GAIN_OVERRIDE: std::sync::RwLock<Option<[f64; 3]>> = std::sync::RwLock::new(None);
+
+/// Gain RGB actuellement appliqué à l'encodage : override ou constante.
+pub fn current_channel_gain() -> [f64; 3] {
+    GAIN_OVERRIDE
+        .read()
+        .ok()
+        .and_then(|g| *g)
+        .unwrap_or(LED_CHANNEL_GAIN)
+}
+
+/// Fixe le gain temps réel (Python : `proto.LED_CHANNEL_GAIN = gain`).
+pub fn set_channel_gain(gain: [f64; 3]) {
+    if let Ok(mut g) = GAIN_OVERRIDE.write() {
+        *g = Some(gain);
+    }
+}
+
 /// Luminosité maximale acceptée par le firmware dans un `LightInfo`.
 ///
 /// Ce n'est pas une limite souple. Un paquet `LightInfo` portant une valeur plus
@@ -600,10 +628,17 @@ fn apply_gain(value: u8, gain: f64) -> u8 {
 ///  2. ordre : la sortie est `src[order[0]], src[order[1]], src[order[2]]`,
 ///     donc `order[i]` est le canal *source* de la i-ème position émise.
 pub fn encode_rgb(r: u8, g: u8, b: u8) -> [u8; 3] {
+    encode_rgb_with(r, g, b, current_channel_gain())
+}
+
+/// Cœur pur de [`encode_rgb`] avec un gain explicite : testable sans toucher
+/// à l'override global (les tests parallèles ne peuvent pas observer un gain
+/// modifié entre-temps).
+fn encode_rgb_with(r: u8, g: u8, b: u8, gain: [f64; 3]) -> [u8; 3] {
     let src = [
-        apply_gain(r, LED_CHANNEL_GAIN[0]),
-        apply_gain(g, LED_CHANNEL_GAIN[1]),
-        apply_gain(b, LED_CHANNEL_GAIN[2]),
+        apply_gain(r, gain[0]),
+        apply_gain(g, gain[1]),
+        apply_gain(b, gain[2]),
     ];
     let order = LED_CHANNEL_ORDER.channels();
     [src[order[0]], src[order[1]], src[order[2]]]
@@ -616,6 +651,11 @@ pub fn encode_rgb(r: u8, g: u8, b: u8) -> [u8; 3] {
 /// La division par le gain est ignorée quand le gain est nul (Python teste
 /// `if g else v`), et le résultat est borné comme à l'encodage.
 pub fn decode_rgb(data: [u8; 3]) -> [u8; 3] {
+    decode_rgb_with(data, current_channel_gain())
+}
+
+/// Cœur pur de [`decode_rgb`] avec un gain explicite (voir [`encode_rgb_with`]).
+fn decode_rgb_with(data: [u8; 3], gain: [f64; 3]) -> [u8; 3] {
     let order = LED_CHANNEL_ORDER.channels();
     let mut wire = [0u8; 3];
     for (wire_pos, logical) in order.iter().copied().enumerate() {
@@ -623,11 +663,11 @@ pub fn decode_rgb(data: [u8; 3]) -> [u8; 3] {
     }
     let mut out = [0u8; 3];
     for (i, value) in wire.iter().copied().enumerate() {
-        let gain = LED_CHANNEL_GAIN[i];
-        out[i] = if gain == 0.0 {
+        let g = gain[i];
+        out[i] = if g == 0.0 {
             value
         } else {
-            py_round(f64::from(value) / gain).clamp(0.0, 255.0) as u8
+            py_round(f64::from(value) / g).clamp(0.0, 255.0) as u8
         };
     }
     out
@@ -1301,5 +1341,45 @@ mod tests {
             Reply::new(Vec::new()),
             Err(ProtocolError::EmptyReport)
         ));
+    }
+
+    // -- lot 2b-2 : gain LED temps réel (POST /api/led-gain) ----------------
+
+    /// Le setter écrit l'override ; on ne teste qu'avec la valeur par défaut
+    /// pour ne pas perturber les tests parallèles qui encodent des couleurs.
+    #[test]
+    fn channel_gain_override_setter_roundtrips() {
+        set_channel_gain(LED_CHANNEL_GAIN);
+        assert_eq!(current_channel_gain(), LED_CHANNEL_GAIN);
+    }
+
+    /// Cœurs purs : un gain personnalisé est appliqué au multiplié/divisé,
+    /// sans passer par le global (pas d'interférence entre tests parallèles).
+    #[test]
+    fn encode_decode_with_custom_gain() {
+        // Gain nul sur le rouge : `apply_gain(200, 0.0) == 0`, donc le canal
+        // rouge est perdu à l'encodage — et le décodage (`if g else v`) le
+        // laisse à 0. Comportement Python identique.
+        let gain = [0.0, 1.0, 1.0];
+        let enc = encode_rgb_with(200, 100, 50, gain);
+        let dec = decode_rgb_with(enc, gain);
+        assert_eq!(dec, [0, 100, 50]);
+
+        // Gain 2 sur le vert : 100 -> 200 à l'encodage (borné à 255).
+        let gain2 = [1.0, 2.0, 1.0];
+        let enc2 = encode_rgb_with(10, 100, 20, gain2);
+        let dec2 = decode_rgb_with(enc2, gain2);
+        assert_eq!(dec2, [10, 100, 20]);
+    }
+
+    /// Sans override actif (ou égal à la constante), `encode_rgb` doit
+    /// coïncider exactement avec le cœur pur au gain par défaut.
+    #[test]
+    fn encode_rgb_default_gain_matches_constant() {
+        assert_eq!(current_channel_gain(), LED_CHANNEL_GAIN);
+        assert_eq!(
+            encode_rgb(10, 20, 30),
+            encode_rgb_with(10, 20, 30, LED_CHANNEL_GAIN)
+        );
     }
 }

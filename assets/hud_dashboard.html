@@ -104,19 +104,19 @@
                 }
 
                 const gauges = document.getElementById('gauges');
-                const active = (data.keys || []).filter(k => k.travel_mm > 0.15);
+                const active = (data.keys || []).filter(k => k.mm > 0.15);
                 if (active.length === 0) {
                     gauges.innerHTML = '<p style="color: var(--subtext); font-size: 14px;">En attente de frappe sur le clavier...</p>';
                 } else {
                     gauges.innerHTML = active.slice(0, 8).map(k => {
-                        const pct = Math.min(100, Math.max(0, (k.travel_mm / 3.5) * 100));
+                        const pct = Math.min(100, Math.max(0, (k.mm / 3.5) * 100));
                         return `
                             <div class="key-gauge">
-                                <span class="key-name">${k.label}</span>
+                                <span class="key-name">${k.name}</span>
                                 <div class="bar-bg">
                                     <div class="bar-fill" style="width: ${pct}%"></div>
                                 </div>
-                                <span class="val">${k.travel_mm.toFixed(2)} mm</span>
+                                <span class="val">${k.mm.toFixed(2)} mm</span>
                             </div>
                         `;
                     }).join('');

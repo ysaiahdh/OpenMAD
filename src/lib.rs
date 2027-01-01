@@ -31,6 +31,7 @@ pub mod protocol;
 pub mod restore;
 pub mod settings;
 pub mod switcher;
+pub mod timestamp;
 pub mod tray;
 pub mod updater;
 pub mod version;
@@ -47,4 +48,7 @@ pub use protocol::{
     KeyboardValue, Reply, Vendor, VOLATILE_KEYBOARD_VALUES,
 };
 pub use settings::AppSettings;
-pub use updater::{check_for_update, download_asset, ReleaseAsset, ReleaseCheckResult, UpdaterError};
+pub use updater::{
+    check_for_update, download_asset, frozen_install_supported, ReleaseAsset, ReleaseCheckResult,
+    Updater, UpdaterError, UpdaterSnapshot, UpdaterState,
+};

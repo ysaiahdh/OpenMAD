@@ -23,6 +23,7 @@ research/
 # Local state, different on every machine
 profiles/
 backups/
+reports/
 switcher.json
 settings.json
 switcher.log
@@ -44,5 +45,8 @@ website/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# pi agent (sessions/projets locaux)
+.pi/
 
 /target

@@ -199,14 +199,113 @@ pub fn find_config_interface(
     Ok(candidates.remove(0))
 }
 
+/// Résumé sérialisable d'une interface HID exposée par le clavier.
+///
+/// Équivalent Rust des dicts bruts de `hid.enumerate()` (Python) : seuls les
+/// champs utiles à l'affichage et au rapport de diagnostic sont conservés.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HidInterfaceInfo {
+    pub path: String,
+    pub vendor_id: u16,
+    pub product_id: u16,
+    pub interface_number: i32,
+    pub usage_page: u16,
+    pub usage: u16,
+    pub serial_number: Option<String>,
+    pub manufacturer_string: Option<String>,
+    pub product_string: Option<String>,
+}
+
+/// Clé de tri de [`find_interfaces`], miroir du `key` lambda de Python :
+/// `(product_id, interface_number, usage_page)`.
+fn interface_sort_key(i: &HidInterfaceInfo) -> (u16, i32, u16) {
+    (i.product_id, i.interface_number, i.usage_page)
+}
+
+/// Énumère toutes les interfaces HID exposées par le clavier (affichage).
+///
+/// Miroir de `find_interfaces()` de Python (`device.py:107`) : une seule
+/// énumération vendor-wide (pas un appel par PID enregistré — voir
+/// [`find_config_interface`] pour la mesure), triée de façon déterministe.
+pub fn find_interfaces() -> Result<Vec<HidInterfaceInfo>, DeviceError> {
+    let api = hidapi::HidApi::new().map_err(|e| DeviceError::Hid(e.to_string()))?;
+    let mut list: Vec<HidInterfaceInfo> = api
+        .device_list()
+        .filter(|d| d.vendor_id() == VENDOR_ID)
+        .map(|d| HidInterfaceInfo {
+            path: d.path().to_string_lossy().into_owned(),
+            vendor_id: d.vendor_id(),
+            product_id: d.product_id(),
+            interface_number: d.interface_number(),
+            usage_page: d.usage_page(),
+            usage: d.usage(),
+            serial_number: d.serial_number().map(|s| s.to_string()),
+            manufacturer_string: d.manufacturer_string().map(|s| s.to_string()),
+            product_string: d.product_string().map(|s| s.to_string()),
+        })
+        .collect();
+    list.sort_by_key(interface_sort_key);
+    Ok(list)
+}
+
+/// Sous-commandes vendeur balayées par [`Mad68::iter_probe_reads`], dans
+/// l'ordre exact de la liste `safe` de Python (`device.py:1125`).
+pub const PROBE_SUBCOMMANDS: &[Vendor] = &[
+    Vendor::DEAD_BAND,
+    Vendor::FEATURE,
+    Vendor::GAME_MODE,
+    Vendor::BOTTOM_OPTIMIZE_SWITCH,
+    Vendor::LIGHT_INFO,
+    Vendor::LAYER,
+    Vendor::RS,
+    Vendor::BOX_LIGHT,
+    Vendor::MIX_AXLE,
+];
+
+/// Itérateur paresseux renvoyé par [`Mad68::iter_probe_reads`].
+///
+/// Rust n'a pas de générateurs : l'itération reste paresseuse (un appel
+/// matériel par étape, comme le `yield` Python) et l'erreur d'une
+/// sous-commande est encodée dans le flux `(nom, "ERROR: …")` au lieu
+/// d'interrompre le balayage — il alimente le rapport de diagnostic et ne
+/// doit jamais échouer en cours de route.
+pub struct ProbeReads<'a> {
+    kb: &'a mut Mad68,
+    remaining: std::vec::IntoIter<Vendor>,
+}
+
+impl<'a> Iterator for ProbeReads<'a> {
+    type Item = (String, Vec<u8>);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let sub = self.remaining.next()?;
+        // `format!("{sub:?}")` donne p. ex. "DEAD_BAND" — identique à
+        // `sub.name` de l'IntEnum Python.
+        let name = format!("{sub:?}");
+        match self.kb.vendor_get(sub, &[]) {
+            Ok(reply) => Some((name, reply.payload().to_vec())),
+            Err(e) => Some((name, format!("ERROR: {e}").into_bytes())),
+        }
+    }
+}
+
 /// Résumé des métadonnées du périphérique USB.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Résumé des métadonnées du périphérique USB.
 pub struct DeviceInfoSummary {
     pub vendor_id: u16,
     pub product_id: u16,
     pub serial_number: Option<String>,
     pub manufacturer_string: Option<String>,
     pub product_string: Option<String>,
+    /// Numéro de release du firmware USB (descripteur HID).
+    pub release_number: u16,
+    /// Numéro d'interface du descripteur composite.
+    pub interface_number: i32,
+    /// Usage page du descripteur HID (0xFF60 sur les cartes connues).
+    pub usage_page: u16,
+    /// Usage du descripteur HID (0x0061 sur les cartes connues).
+    pub usage: u16,
 }
 
 /// Gestionnaire d'un clavier magnétique de la famille DuckBread / MAD68.
@@ -262,6 +361,10 @@ impl Mad68 {
             serial_number: iface.serial_number().map(|s| s.to_string()),
             manufacturer_string: iface.manufacturer_string().map(|s| s.to_string()),
             product_string: iface.product_string().map(|s| s.to_string()),
+            release_number: iface.release_number(),
+            interface_number: iface.interface_number(),
+            usage_page: iface.usage_page(),
+            usage: iface.usage(),
         };
         if devices::is_unlocked(pid) {
             self.allow_unverified = true;
@@ -291,6 +394,12 @@ impl Mad68 {
             serial_number: Some("TEST-SERIAL-12345".to_string()),
             manufacturer_string: Some("Madlions".to_string()),
             product_string: Some(spec.name.to_string()),
+            // Valeurs réalistes du board de développement : les tests n'en
+            // dépendent que pour le rapport de diagnostic.
+            release_number: 0x0100,
+            interface_number: 1,
+            usage_page: USAGE_PAGE,
+            usage: USAGE,
         };
         if devices::is_unlocked(pid) {
             self.allow_unverified = true;
@@ -538,6 +647,20 @@ impl Mad68 {
 
     pub fn vendor_set(&mut self, sub: Vendor, payload: &[u8]) -> Result<Reply, DeviceError> {
         self.vendor(Cmd::SET_KEYBOARD_VALUE, sub, payload)
+    }
+
+    /// Balayage en lecture seule des sous-commandes vendeur informatives.
+    ///
+    /// Miroir de `iter_probe_reads()` de Python (`device.py:1125`) : pour
+    /// chaque sous-commande sûre de [`PROBE_SUBCOMMANDS`], produit
+    /// `(nom, charge utile)` — ou `(nom, "ERROR: …")` si la commande échoue.
+    /// Les lectures sont exemptes du sas d'écriture : le balayage fonctionne
+    /// donc aussi sur un board non vérifié en mode lecture seule.
+    pub fn iter_probe_reads(&mut self) -> ProbeReads<'_> {
+        ProbeReads {
+            kb: self,
+            remaining: PROBE_SUBCOMMANDS.to_vec().into_iter(),
+        }
     }
 
     // Requêtes basiques
@@ -1723,5 +1846,107 @@ mod tests {
             1,
             "mi_01",
         ));
+    }
+
+    // --- find_interfaces / iter_probe_reads (lot 2a) -----------------------
+
+    #[test]
+    fn find_interfaces_sort_key_matches_python() {
+        // Clé de tri Python : (product_id, interface_number, usage_page).
+        let mut list = vec![
+            HidInterfaceInfo {
+                path: "c".into(),
+                vendor_id: VENDOR_ID,
+                product_id: 0x1058,
+                interface_number: 2,
+                usage_page: 0x0001,
+                usage: 0,
+                serial_number: None,
+                manufacturer_string: None,
+                product_string: None,
+            },
+            HidInterfaceInfo {
+                path: "a".into(),
+                vendor_id: VENDOR_ID,
+                product_id: 0x1058,
+                interface_number: 1,
+                usage_page: 0xFF60,
+                usage: 0x61,
+                serial_number: None,
+                manufacturer_string: None,
+                product_string: None,
+            },
+            HidInterfaceInfo {
+                path: "b".into(),
+                vendor_id: VENDOR_ID,
+                product_id: 0x2024,
+                interface_number: 0,
+                usage_page: 0x0001,
+                usage: 0,
+                serial_number: None,
+                manufacturer_string: None,
+                product_string: None,
+            },
+        ];
+        list.sort_by_key(interface_sort_key);
+        // 0x1058/iface 1 avant 0x1058/iface 2 (même PID), puis 0x2024.
+        assert_eq!(list[0].path, "a");
+        assert_eq!(list[1].path, "c");
+        assert_eq!(list[2].path, "b");
+    }
+
+    #[test]
+    fn probe_reads_order_names_and_payloads() {
+        //auto_reply : le mock renvoie l'écho de la trame écrite, donc la
+        //charge utile est [0x96, sous-commande, …] — même canal que le firmware réel.
+        let mut kb = Mad68::new(false, false, 500, None, false);
+        kb.open_with_transport(
+            Box::new(MockHidTransport::with_auto_reply()),
+            crate::devices::default_board().clone(),
+        )
+        .expect("open with mock");
+
+        let reads: Vec<(String, Vec<u8>)> = kb.iter_probe_reads().collect();
+
+        // Ordre et noms exacts de la liste `safe` de Python.
+        let expected: &[(&str, u8)] = &[
+            ("DEAD_BAND", 0x0B),
+            ("FEATURE", 0x11),
+            ("GAME_MODE", 0x1E),
+            ("BOTTOM_OPTIMIZE_SWITCH", 0x1D),
+            ("LIGHT_INFO", 0x41),
+            ("LAYER", 0x13),
+            ("RS", 0x20),
+            ("BOX_LIGHT", 0x21),
+            ("MIX_AXLE", 0x10),
+        ];
+        assert_eq!(reads.len(), expected.len());
+        for ((name, payload), (exp_name, exp_sub)) in reads.iter().zip(expected) {
+            assert_eq!(name, exp_name);
+            assert_eq!(payload[0], CUSTOM_CHANNEL, "canal 0x96 attendu");
+            assert_eq!(payload[1], *exp_sub, "sous-commande {exp_name}");
+        }
+    }
+
+    #[test]
+    fn probe_reads_error_encoding() {
+        // File de réponses vide + timeout court : chaque sous-commande échoue
+        // et l'erreur est encodée dans le flux sans interrompre le balayage.
+        let mut kb = Mad68::new(false, false, 10, None, false);
+        kb.open_with_transport(
+            Box::new(MockHidTransport::new()),
+            crate::devices::default_board().clone(),
+        )
+        .expect("open with mock");
+
+        let reads: Vec<(String, Vec<u8>)> = kb.iter_probe_reads().collect();
+        assert_eq!(reads.len(), PROBE_SUBCOMMANDS.len());
+        for (name, payload) in &reads {
+            assert!(
+                payload.starts_with(b"ERROR:"),
+                "{name} devrait porter une erreur encodée, reçu {:?}",
+                String::from_utf8_lossy(payload)
+            );
+        }
     }
 }
