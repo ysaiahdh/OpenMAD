@@ -181,7 +181,7 @@ is nothing to keep in sync.
 ```ini
 [app]
 name = RustMAD
-version = 2.0.0
+version = 2.1.0
 repo = ysaiahdh/RustMAD
 publisher = Acciaw
 url = https://github.com/ysaiahdh/RustMAD
