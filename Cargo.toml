@@ -26,10 +26,11 @@ dirs = "5.0"
 tray-icon = "0.19"
 image = { version = "0.25", default-features = false, features = ["png", "ico"] }
 
-# Client HTTP léger pour updater.py
+# Client HTTP léger pour l'updater (src/updater.rs)
 ureq = { version = "2.10", features = ["json"] }
 
-# API Win32 officielle pour switcher.py (détection du jeu actif) et hud.py (overlay)
+# API Win32 officielle pour le switcher (src/switcher.rs, détection du jeu
+# actif), le HUD (src/hud/, overlay + comdlg32) et le tray (src/tray.rs)
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = [
     "Win32_Foundation",
