@@ -7,9 +7,9 @@
 use std::path::Path;
 use serde::{Deserialize, Serialize};
 
-pub const RUN_KEY_NAME: &str = "OpenMAD";
+pub const RUN_KEY_NAME: &str = "RustMAD";
 pub const RUN_KEY_PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-pub const INSTALLER_KEY_PATH: &str = r"Software\OpenMAD";
+pub const INSTALLER_KEY_PATH: &str = r"Software\RustMAD";
 
 fn default_check_updates() -> bool {
     true
@@ -22,7 +22,7 @@ pub struct AppSettings {
     #[serde(default = "default_check_updates")]
     pub check_updates: bool,
 
-    /// Reflète l'entrée de registre `Run` de Windows pour lancer OpenMAD à la connexion.
+    /// Reflète l'entrée de registre `Run` de Windows pour lancer RustMAD à la connexion.
     /// Le registre Windows fait foi en cas de divergence.
     #[serde(default)]
     pub start_at_login: bool,
@@ -41,7 +41,7 @@ impl AppSettings {
     /// Charge les paramètres depuis un fichier JSON.
     ///
     /// Si le fichier est manquant ou illisible, interroge la clé de registre écrite
-    /// par l'installeur Inno Setup (`Software\OpenMAD\CheckUpdates`) et l'état
+    /// par l'installeur Inno Setup (`Software\RustMAD\CheckUpdates`) et l'état
     /// actuel du démarrage automatique sous Windows.
     pub fn load(path: &Path) -> Self {
         if let Ok(bytes) = std::fs::read(path) {

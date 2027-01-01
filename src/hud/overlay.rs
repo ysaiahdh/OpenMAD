@@ -25,7 +25,7 @@ pub fn show_overlay(sampler: Arc<Sampler>, stop: Arc<AtomicBool>) {
     };
 
     static REGISTER: Once = Once::new();
-    let class_name = w!("OpenMadOverlayHUD");
+    let class_name = w!("RustMadOverlayHUD");
 
     REGISTER.call_once(|| {
         let wc = WNDCLASSW {
@@ -57,7 +57,7 @@ pub fn show_overlay(sampler: Arc<Sampler>, stop: Arc<AtomicBool>) {
         CreateWindowExW(
             ex_style,
             class_name,
-            w!("OpenMAD HUD"),
+            w!("RustMAD HUD"),
             WS_POPUP | WS_VISIBLE,
             x,
             y,
@@ -166,7 +166,7 @@ unsafe extern "system" fn overlay_wndproc(
 
             // Titre
             let _ = SetTextColor(mem_dc, COLORREF(0x00FF88));
-            let title = windows::core::w!("OpenMAD Overlay HUD");
+            let title = windows::core::w!("RustMAD Overlay HUD");
             let _ = TextOutW(mem_dc, 15, 12, title.as_wide());
 
             // Récupération de la télémétrie actuelle

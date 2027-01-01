@@ -11,7 +11,7 @@
 # binary to this repository, this commit and this workflow run. Anyone can
 # check a download before running it:
 #
-#     gh attestation verify OpenMAD-Setup-1.2.3.exe -R ysaiahdh/OpenMAD
+#     gh attestation verify RustMAD-Setup-1.2.3.exe -R ysaiahdh/RustMAD
 #
 # That is the guarantee worth having for a file an auto-updater downloads and
 # executes unattended. Note that a tag created here is NOT signed -- see the
@@ -129,7 +129,7 @@ jobs:
         run: |
           $name    = "${{ needs.check.outputs.name }}"
           $version = "${{ needs.check.outputs.version }}"
-          $exe     = "target\release\openmad-rs.exe"
+          $exe     = "target\release\rustmad.exe"
           $setup   = "packaging\Output\$name-Setup-$version.exe"
 
           if (-not (Test-Path $exe))   { throw "Cargo produced no $exe" }

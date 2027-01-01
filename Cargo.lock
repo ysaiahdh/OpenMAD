@@ -1159,24 +1159,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
-name = "openmad-rs"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "dirs 5.0.1",
- "hidapi",
- "image",
- "serde",
- "serde_json",
- "thiserror 1.0.69",
- "tray-icon",
- "ureq",
- "windows",
- "winresource",
-]
-
-[[package]]
 name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1405,6 +1387,24 @@ dependencies = [
  "ring",
  "rustls-pki-types",
  "untrusted",
+]
+
+[[package]]
+name = "rustmad"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "dirs 5.0.1",
+ "hidapi",
+ "image",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+ "tray-icon",
+ "ureq",
+ "windows",
+ "winresource",
 ]
 
 [[package]]

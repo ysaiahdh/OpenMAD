@@ -809,7 +809,7 @@ mod tests {
 
     #[test]
     fn gain_file_sits_beside_profiles() {
-        let dir = std::env::temp_dir().join("openmad-devices-gain");
+        let dir = std::env::temp_dir().join("rustmad-devices-gain");
         let _ = std::fs::create_dir_all(&dir);
         let profiles = dir.join("profiles");
         assert_eq!(gain_file(&profiles), dir.join("led_gain.json"));

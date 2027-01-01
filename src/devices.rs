@@ -601,7 +601,7 @@ mod tests {
     /// Chemin de fichier unique par test, dans le répertoire temporaire système.
     fn temp_path(tag: &str) -> PathBuf {
         std::env::temp_dir().join(format!(
-            "openmad-unlock-{}-{tag}.json",
+            "rustmad-unlock-{}-{tag}.json",
             std::process::id()
         ))
     }

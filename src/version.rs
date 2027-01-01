@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// Valeurs de repli utilisées uniquement si `version.ini` est introuvable.
-pub const DEFAULT_APP_NAME: &str = "OpenMAD";
+pub const DEFAULT_APP_NAME: &str = "RustMAD";
 pub const DEFAULT_APP_VERSION: &str = "0.0.0";
 pub const DEFAULT_GITHUB_REPO: &str = "";
 pub const DEFAULT_PUBLISHER: &str = "";
@@ -125,7 +125,7 @@ pub fn load_app_info() -> AppInfo {
     AppInfo::default()
 }
 
-/// Accès statique mis en cache aux informations globales d'OpenMAD.
+/// Accès statique mis en cache aux informations globales d'RustMAD.
 pub fn get_app_info() -> &'static AppInfo {
     static INSTANCE: OnceLock<AppInfo> = OnceLock::new();
     INSTANCE.get_or_init(load_app_info)
@@ -160,18 +160,18 @@ mod tests {
         let ini = r#"
 ; Commentaire
 [app]
-name = OpenMAD
+name = RustMAD
 version = 1.1.4
-repo = Acciaw/OpenMAD
+repo = ysaiahdh/RustMAD
 publisher = Acciaw
-url = https://github.com/Acciaw/OpenMAD
+url = https://github.com/ysaiahdh/RustMAD
 "#;
         let info = parse_version_ini(ini);
-        assert_eq!(info.name, "OpenMAD");
+        assert_eq!(info.name, "RustMAD");
         assert_eq!(info.version, "1.1.4");
-        assert_eq!(info.repo, "Acciaw/OpenMAD");
+        assert_eq!(info.repo, "ysaiahdh/RustMAD");
         assert_eq!(info.publisher, "Acciaw");
-        assert_eq!(info.url, "https://github.com/Acciaw/OpenMAD");
+        assert_eq!(info.url, "https://github.com/ysaiahdh/RustMAD");
     }
 
     #[test]
@@ -184,11 +184,11 @@ url = https://github.com/Acciaw/OpenMAD
     #[test]
     fn load_real_version_ini() {
         let info = get_app_info();
-        assert_eq!(info.name, "OpenMAD");
+        assert_eq!(info.name, "RustMAD");
         // version et repo sont spécifiques au dépôt (version.ini) : on vérifie la
         // structure, pas les valeurs — sinon ce test casse à chaque bump de version.
         assert!(info.version.split('.').all(|p| p.parse::<u16>().is_ok()));
-        assert!(info.repo.ends_with("/OpenMAD"));
+        assert!(info.repo.ends_with("/RustMAD"));
     }
 }
 

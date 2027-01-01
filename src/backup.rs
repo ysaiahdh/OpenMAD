@@ -362,7 +362,7 @@ pub fn run_with_device(kb: &mut Mad68, args: &BackupArgs) -> anyhow::Result<i32>
 
     println!("\nSauvegarde enregistrée dans {} ({} octets)\n", out_path.display(), std::fs::metadata(&out_path)?.len());
     summarise(&data);
-    println!("\nVérification possible à tout moment avec :\n  openmad-rs backup --verify {}", out_path.display());
+    println!("\nVérification possible à tout moment avec :\n  rustmad backup --verify {}", out_path.display());
     Ok(0)
 }
 

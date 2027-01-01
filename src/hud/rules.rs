@@ -208,7 +208,7 @@ mod tests {
     use super::*;
 
     fn tmp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("openmad-rules-{name}"));
+        let dir = std::env::temp_dir().join(format!("rustmad-rules-{name}"));
         let _ = fs::create_dir_all(&dir);
         if let Ok(entries) = fs::read_dir(&dir) {
             for e in entries.flatten() {

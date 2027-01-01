@@ -7,7 +7,7 @@
 //!
 //! En mode déployé / packagé (`is_frozen()` == true) :
 //! - `resource_dir()` pointe vers le dossier de l'exécutable (fichiers en lecture seule).
-//! - `data_dir()` pointe vers `%APPDATA%\OpenMAD` (ou `%LOCALAPPDATA%\OpenMAD`) pour
+//! - `data_dir()` pointe vers `%APPDATA%\RustMAD` (ou `%LOCALAPPDATA%\RustMAD`) pour
 //!   conserver les profils, réglages et configurations utilisateur entre les redémarrages.
 
 use std::path::PathBuf;
@@ -17,11 +17,11 @@ use crate::version::app_name;
 /// Indique si l'application s'exécute en binaire autonome packagé ou depuis une arborescence de développement.
 ///
 /// La détection suit les règles suivantes :
-/// 1. Variable d'environnement `OPENMAD_FROZEN` ("1" ou "true" = forcé packagé, "0" ou "false" = forcé dev).
+/// 1. Variable d'environnement `RUSTMAD_FROZEN` ("1" ou "true" = forcé packagé, "0" ou "false" = forcé dev).
 /// 2. Présence de l'environnement Cargo (`CARGO_MANIFEST_DIR`) ou existence d'un `Cargo.toml`
 ///    dans les dossiers parents de l'exécutable.
 pub fn is_frozen() -> bool {
-    if let Ok(val) = std::env::var("OPENMAD_FROZEN") {
+    if let Ok(val) = std::env::var("RUSTMAD_FROZEN") {
         let v = val.trim().to_ascii_lowercase();
         if v == "1" || v == "true" {
             return true;
@@ -81,7 +81,7 @@ pub fn resource_dir() -> PathBuf {
 
 /// Répertoire des fichiers modifiables par l'utilisateur (paramètres, profils, backups).
 ///
-/// En mode packagé, utilise `%APPDATA%\OpenMAD` (ou `%LOCALAPPDATA%\OpenMAD`) afin
+/// En mode packagé, utilise `%APPDATA%\RustMAD` (ou `%LOCALAPPDATA%\RustMAD`) afin
 /// de ne pas nécessiter d'élévation de privilèges administrateur.
 pub fn data_dir() -> PathBuf {
     if !is_frozen() {

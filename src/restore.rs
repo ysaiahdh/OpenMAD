@@ -450,7 +450,7 @@ pub fn run_with_device(kb: &mut Mad68, args: &RestoreArgs, backup: &serde_json::
 
     println!("  Toutes les régions restaurées correspondent à présent à la sauvegarde.");
     println!("\nTerminé. Débranchez et rebranchez le clavier, puis lancez :");
-    println!("  openmad-rs backup --verify {}", args.backup.display());
+    println!("  rustmad backup --verify {}", args.backup.display());
     Ok(0)
 }
 

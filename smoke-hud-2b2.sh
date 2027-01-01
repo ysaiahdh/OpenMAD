@@ -2,7 +2,7 @@
 # Smoke test lot 2b-2 (curl.exe, ASCII pur). Sans clavier : routes device -> 400/503.
 PORT=9127
 BASE="http://127.0.0.1:$PORT"
-./target/release/openmad-rs.exe hud --port $PORT --no-browser > /tmp/hud2b2.log 2>&1 &
+./target/release/rustmad.exe hud --port $PORT --no-browser > /tmp/hud2b2.log 2>&1 &
 sleep 2
 
 g() { printf 'GET %s -> ' "$1"; curl -s -w ' [%{http_code}]\n' "$BASE$1" | head -c 200; echo; }

@@ -1,4 +1,4 @@
-//! OpenMAD — cœur natif Rust du pilote de claviers magnétiques MAD (série 68).
+//! RustMAD — cœur natif Rust du pilote de claviers magnétiques MAD (série 68).
 //!
 //! Migration de `src/mad68/` (Python) vers Rust. Ce crate expose la couche
 //! « métier » du pilote, indépendante de l'interface : protocole filaire,

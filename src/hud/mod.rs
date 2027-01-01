@@ -128,7 +128,7 @@ pub fn run(args: &HudArgs) -> anyhow::Result<i32> {
     });
 
     let url = format!("http://127.0.0.1:{port}/");
-    println!("HUD OpenMAD démarré sur {url}");
+    println!("HUD RustMAD démarré sur {url}");
     println!("Appuyez sur des touches pour observer la télémétrie en direct. Ctrl-C pour quitter.");
 
     if !args.no_browser {

@@ -1,10 +1,10 @@
-; Inno Setup script for the OpenMAD installer.
+; Inno Setup script for the RustMAD installer.
 ;
 ; Build the executable first, then compile this:
 ;     cargo build --release
 ;     iscc packaging/mad68.iss
 ;
-; Output: packaging/Output/OpenMAD-Setup-<version>.exe
+; Output: packaging/Output/RustMAD-Setup-<version>.exe
 ;
 ; The app needs no driver and no admin rights at runtime -- it talks to the
 ; keyboard over raw HID, which Windows exposes to ordinary user processes. So
@@ -14,7 +14,7 @@
 ; reads at runtime. ReadIni runs in the preprocessor, at compile time, so the
 ; values are baked into the installer. Nothing here needs editing per release.
 #define VerFile   AddBackslash(SourcePath) + "..\version.ini"
-#define AppName    ReadIni(VerFile, "app", "name", "OpenMAD")
+#define AppName    ReadIni(VerFile, "app", "name", "RustMAD")
 #define AppVersion ReadIni(VerFile, "app", "version", "0.0.0")
 #define Publisher  ReadIni(VerFile, "app", "publisher", "")
 #define AppUrl     ReadIni(VerFile, "app", "url", "")
@@ -36,7 +36,7 @@ WizardStyle=modern
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\{#AppExe}
-; In-app updating runs this installer with /SILENT while OpenMAD is still
+; In-app updating runs this installer with /SILENT while RustMAD is still
 ; shutting down. Windows will not overwrite a running executable, so let the
 ; Restart Manager close any instance still holding it rather than failing the
 ; file copy -- with /SUPPRESSMSGBOXES there would be no prompt to answer.
@@ -47,7 +47,7 @@ RestartApplications=no
 
 [Files]
 ; Standalone native Rust binary produced by `cargo build --release`
-Source: "..\target\release\openmad-rs.exe"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
+Source: "..\target\release\rustmad.exe"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
 ; version.ini is placed beside the executable so that the app can read it at runtime
 Source: "..\version.ini"; DestDir: "{app}"; Flags: ignoreversion
 ; Branding assets

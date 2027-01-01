@@ -767,7 +767,7 @@ mod tests {
 
     #[test]
     fn test_switcher_state_machine_with_mock_detector() {
-        let tmp = std::env::temp_dir().join(format!("openmad_switcher_test_{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("rustmad_switcher_test_{}", std::process::id()));
         let _ = fs::create_dir_all(&tmp);
         let mut prof = crate::profile::default_profile("default");
         let _ = prof.save(&tmp.join("game.json"));

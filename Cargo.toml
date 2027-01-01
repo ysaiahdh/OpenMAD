@@ -1,9 +1,9 @@
 [package]
-name = "openmad-rs"
+name = "rustmad"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-only"
-repository = "https://github.com/ysaiahdh/OpenMAD"
+repository = "https://github.com/ysaiahdh/RustMAD"
 description = "Utilitaire Rust natif Windows pour claviers magnétiques MAD68"
 
 [dependencies]

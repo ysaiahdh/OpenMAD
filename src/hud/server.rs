@@ -577,10 +577,10 @@ fn handle_get(
             // (Python : `build_stamp()` — `pid` ajouté, `build` = version du
             // binaire car tray et HUD partagent le même exécutable).
             let v = json!({
-                "app": "openmad-hud",
+                "app": "rustmad-hud",
                 "pid": std::process::id(),
                 "version": app_version(),
-                "build": format!("openmad-rs-{}", app_version()),
+                "build": format!("rustmad-{}", app_version()),
             });
             respond_json(stream, "200 OK", &v);
         }
@@ -828,7 +828,7 @@ fn diagnostic_report(sampler: &Sampler, d: &Value) -> Result<Value, HttpError> {
         .parent()
         .unwrap_or(&profile_dir)
         .join("reports")
-        .join(format!("openmad-report-{pid}-{stamp}.json"));
+        .join(format!("rustmad-report-{pid}-{stamp}.json"));
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent).map_err(|e| HttpError::BadRequest(e.to_string()))?;
     }
@@ -895,7 +895,7 @@ mod tests {
     use crate::updater::Updater;
 
     fn tmp_dir(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("openmad-server-{name}"));
+        let dir = std::env::temp_dir().join(format!("rustmad-server-{name}"));
         let _ = std::fs::create_dir_all(&dir);
         dir
     }

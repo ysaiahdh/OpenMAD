@@ -1,4 +1,4 @@
-# OpenMAD
+# RustMAD
 
 [![Logo](assets/logo.png)](https://openmad.accw.dev)
 
@@ -15,15 +15,15 @@ application is in the foreground.
 
 ## Disclaimer
 
-This project was done using generative AI to make reverse-engineering the manufacturer's read/write process easier. However, that doesn't mean OpenMAD is a vibe coding project.
+This project was done using generative AI to make reverse-engineering the manufacturer's read/write process easier. However, that doesn't mean RustMAD is a vibe coding project.
 I have spent quite a few hours gathering a good understanding of how the stock software handled everything to ensure my project is safe to use and won't brick anyone's board.
-That being said, if you have a different keyboard which uses Madlion's web driver and would like to collaborate, don't hesitate to contact me to make OpenMAD better for everyone.
+That being said, if you have a different keyboard which uses Madlion's web driver and would like to collaborate, don't hesitate to contact me to make RustMAD better for everyone.
 
 ---
 
 ## Install
 
-Download `OpenMAD-Setup-x.y.z.exe` from the releases page and run it. It installs
+Download `RustMAD-Setup-x.y.z.exe` from the releases page and run it. It installs
 per-user and never asks for admin rights (the keyboard is reached over raw HID,
 which Windows exposes to ordinary user processes).
 
@@ -107,8 +107,8 @@ deliberate action, either from Change Key Setting or the tray.
 
 **Reads are free.** The live telemetry the gauge uses is read-only.
 
-**Everything is reversible.** `openmad-rs backup` snapshots the full onboard state
-to JSON and `openmad-rs restore` writes it back. Take a backup before your first
+**Everything is reversible.** `rustmad backup` snapshots the full onboard state
+to JSON and `rustmad restore` writes it back. Take a backup before your first
 write.
 
 **The dangerous commands are gated.** Calibration, factory reset, EEPROM reset
@@ -116,7 +116,7 @@ and bootloader jump are refused by the transport unless a caller explicitly opts
 in, and the UI additionally requires a typed confirmation. Firmware flashing is
 not implemented at all.
 
-**Factory reset is a keyboard operation, not an OpenMAD one.** It wipes the
+**Factory reset is a keyboard operation, not an RustMAD one.** It wipes the
 board's own onboard memory (calibration, whatever profile was saved to it) and
 nothing else. It will not fix a crashed tray app, a stuck configurator, or a
 corrupted profile file. Those live on your PC, not the keyboard, and a factory
@@ -129,35 +129,35 @@ reset cannot touch them.
 Requires Rust 1.75+ with the MSVC toolchain (`x86_64-pc-windows-msvc`) on Windows.
 
 ```bash
-git clone https://github.com/ysaiahdh/OpenMAD && cd OpenMAD
+git clone https://github.com/ysaiahdh/RustMAD && cd RustMAD
 cargo build --release
 cargo test   # unit tests: protocol parity, keycodes, HUD API routes, ...
 ```
 
-The resulting standalone executable `target\release\openmad-rs.exe` is
+The resulting standalone executable `target\release\rustmad.exe` is
 self-contained: it embeds its icon, version metadata and the HUD dashboard, and
 needs nothing installed at runtime beyond Windows itself.
 
 ### Running & CLI subcommands
 
-When launched without arguments (or double-clicked from File Explorer), OpenMAD starts silently in the Windows system tray.
+When launched without arguments (or double-clicked from File Explorer), RustMAD starts silently in the Windows system tray.
 
 You can also run specific tools directly from PowerShell or CMD:
 
 ```bash
 # Launch the tray application with auto-switching (default mode)
-target\release\openmad-rs.exe tray
-target\release\openmad-rs.exe tray --dry-run        # log decisions without hardware writes
+target\release\rustmad.exe tray
+target\release\rustmad.exe tray --dry-run        # log decisions without hardware writes
 
 # Launch the live telemetry HUD / web dashboard (default: http://127.0.0.1:8787/)
-target\release\openmad-rs.exe hud
-target\release\openmad-rs.exe hud --overlay         # includes transparent on-top Win32 HUD
+target\release\rustmad.exe hud
+target\release\rustmad.exe hud --overlay         # includes transparent on-top Win32 HUD
 
 # Hardware backup / restore
-target\release\openmad-rs.exe backup --out backup.json
-target\release\openmad-rs.exe backup --verify backup.json
-target\release\openmad-rs.exe restore backup.json              # simulation (dry-run)
-target\release\openmad-rs.exe restore backup.json --apply      # write changes to keyboard
+target\release\rustmad.exe backup --out backup.json
+target\release\rustmad.exe backup --verify backup.json
+target\release\rustmad.exe restore backup.json              # simulation (dry-run)
+target\release\rustmad.exe restore backup.json --apply      # write changes to keyboard
 ```
 
 ### Building the installer
@@ -166,7 +166,7 @@ Install [Inno Setup](https://jrsoftware.org/isinfo.php) and run:
 
 ```bash
 cargo build --release
-iscc packaging/mad68.iss     # -> packaging/Output/OpenMAD-Setup-<version>.exe
+iscc packaging/mad68.iss     # -> packaging/Output/RustMAD-Setup-<version>.exe
 ```
 
 The installer adds Start-menu and optional desktop shortcuts, and offers to
@@ -180,11 +180,11 @@ is nothing to keep in sync.
 
 ```ini
 [app]
-name = OpenMAD
+name = RustMAD
 version = 2.0.0
-repo = ysaiahdh/OpenMAD
+repo = ysaiahdh/RustMAD
 publisher = Acciaw
-url = https://github.com/ysaiahdh/OpenMAD
+url = https://github.com/ysaiahdh/RustMAD
 ```
 
 To cut a release: bump `version` and push to `main`. The GitHub Actions workflow

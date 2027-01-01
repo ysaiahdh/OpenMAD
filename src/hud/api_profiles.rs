@@ -961,7 +961,7 @@ mod tests {
     use super::*;
 
     fn tmp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("openmad-apiprofiles-{name}"));
+        let dir = std::env::temp_dir().join(format!("rustmad-apiprofiles-{name}"));
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::create_dir_all(&dir);
         dir

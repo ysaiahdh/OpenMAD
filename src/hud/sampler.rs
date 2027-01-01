@@ -719,7 +719,7 @@ mod tests {
     use super::*;
 
     fn tmp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("openmad-hud-{name}"));
+        let dir = std::env::temp_dir().join(format!("rustmad-hud-{name}"));
         let _ = fs::create_dir_all(&dir);
         // Purge des *.json hérités d'une exécution précédente.
         if let Ok(entries) = fs::read_dir(&dir) {

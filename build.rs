@@ -4,7 +4,7 @@ fn main() {
     res.set_icon("assets/icon.ico");
 
     let ini_content = std::fs::read_to_string("version.ini").unwrap_or_default();
-    let mut name = "OpenMAD".to_string();
+    let mut name = "RustMAD".to_string();
     let mut version = "1.1.4".to_string();
     let mut publisher = "Acciaw".to_string();
 

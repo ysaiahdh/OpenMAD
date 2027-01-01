@@ -5,8 +5,8 @@ use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
 #[command(
-    name = "openmad-rs",
-    version = openmad_rs::version::app_version(),
+    name = "rustmad",
+    version = rustmad::version::app_version(),
     about = "Pilote et utilitaire natif Windows pour claviers magnétiques MAD68"
 )]
 struct Cli {
@@ -17,16 +17,16 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Sauvegarde complète de la configuration matérielle du clavier vers un fichier JSON
-    Backup(openmad_rs::backup::BackupArgs),
+    Backup(rustmad::backup::BackupArgs),
 
     /// Restauration de la configuration matérielle depuis un fichier de sauvegarde
-    Restore(openmad_rs::restore::RestoreArgs),
+    Restore(rustmad::restore::RestoreArgs),
 
     /// Serveur local et overlay HUD de télémétrie en temps réel
-    Hud(openmad_rs::hud::HudArgs),
+    Hud(rustmad::hud::HudArgs),
 
     /// Icône de barre des tâches avec bascule automatique des profils
-    Tray(openmad_rs::tray::TrayArgs),
+    Tray(rustmad::tray::TrayArgs),
 }
 
 /// Rattache le processus à la console Windows parente (PowerShell / CMD) si elle existe.
@@ -54,13 +54,13 @@ fn main() -> anyhow::Result<()> {
 
     let cli = Cli::parse();
     let code = match cli.command {
-        Some(Commands::Backup(args)) => openmad_rs::backup::run(&args)?,
-        Some(Commands::Restore(args)) => openmad_rs::restore::run(&args)?,
-        Some(Commands::Hud(args)) => openmad_rs::hud::run(&args)?,
-        Some(Commands::Tray(args)) => openmad_rs::tray::run(&args)?,
+        Some(Commands::Backup(args)) => rustmad::backup::run(&args)?,
+        Some(Commands::Restore(args)) => rustmad::restore::run(&args)?,
+        Some(Commands::Hud(args)) => rustmad::hud::run(&args)?,
+        Some(Commands::Tray(args)) => rustmad::tray::run(&args)?,
         None => {
             // Lancement par défaut lors d'un double-clic sans arguments : mode barre des tâches (tray)
-            openmad_rs::tray::run(&openmad_rs::tray::TrayArgs::default())?
+            rustmad::tray::run(&rustmad::tray::TrayArgs::default())?
         }
     };
 
@@ -78,13 +78,13 @@ mod tests {
 
     #[test]
     fn test_cli_parse_default_is_none() {
-        let cli = Cli::try_parse_from(["openmad-rs"]).unwrap();
+        let cli = Cli::try_parse_from(["rustmad"]).unwrap();
         assert!(cli.command.is_none());
     }
 
     #[test]
     fn test_cli_parse_backup_defaults() {
-        let cli = Cli::try_parse_from(["openmad-rs", "backup"]).unwrap();
+        let cli = Cli::try_parse_from(["rustmad", "backup"]).unwrap();
         match cli.command {
             Some(Commands::Backup(args)) => {
                 assert!(args.show.is_none());
@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn test_cli_parse_backup_options() {
-        let cli = Cli::try_parse_from(["openmad-rs", "backup", "--out", "dump.json"]).unwrap();
+        let cli = Cli::try_parse_from(["rustmad", "backup", "--out", "dump.json"]).unwrap();
         match cli.command {
             Some(Commands::Backup(args)) => {
                 assert_eq!(args.out, Some(PathBuf::from("dump.json")));
@@ -105,7 +105,7 @@ mod tests {
             _ => panic!("Sous-commande inattendue"),
         }
 
-        let cli_show = Cli::try_parse_from(["openmad-rs", "backup", "--show", "dump.json"]).unwrap();
+        let cli_show = Cli::try_parse_from(["rustmad", "backup", "--show", "dump.json"]).unwrap();
         match cli_show.command {
             Some(Commands::Backup(args)) => {
                 assert_eq!(args.show, Some(PathBuf::from("dump.json")));
@@ -113,7 +113,7 @@ mod tests {
             _ => panic!("Sous-commande inattendue"),
         }
 
-        let cli_verify = Cli::try_parse_from(["openmad-rs", "backup", "--verify", "dump.json"]).unwrap();
+        let cli_verify = Cli::try_parse_from(["rustmad", "backup", "--verify", "dump.json"]).unwrap();
         match cli_verify.command {
             Some(Commands::Backup(args)) => {
                 assert_eq!(args.verify, Some(PathBuf::from("dump.json")));
@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn test_cli_parse_restore_nominal() {
-        let cli = Cli::try_parse_from(["openmad-rs", "restore", "backup_2026.json", "--apply"]).unwrap();
+        let cli = Cli::try_parse_from(["rustmad", "restore", "backup_2026.json", "--apply"]).unwrap();
         match cli.command {
             Some(Commands::Restore(args)) => {
                 assert_eq!(args.backup, PathBuf::from("backup_2026.json"));
@@ -133,7 +133,7 @@ mod tests {
             _ => panic!("Sous-commande inattendue"),
         }
 
-        let cli_dry = Cli::try_parse_from(["openmad-rs", "restore", "backup_2026.json"]).unwrap();
+        let cli_dry = Cli::try_parse_from(["rustmad", "restore", "backup_2026.json"]).unwrap();
         match cli_dry.command {
             Some(Commands::Restore(args)) => {
                 assert_eq!(args.backup, PathBuf::from("backup_2026.json"));
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn test_cli_parse_hud_options() {
-        let cli = Cli::try_parse_from(["openmad-rs", "hud", "--port", "9090", "--no-browser", "--overlay"]).unwrap();
+        let cli = Cli::try_parse_from(["rustmad", "hud", "--port", "9090", "--no-browser", "--overlay"]).unwrap();
         match cli.command {
             Some(Commands::Hud(args)) => {
                 assert_eq!(args.port, 9090);
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn test_cli_parse_tray_options() {
-        let cli = Cli::try_parse_from(["openmad-rs", "tray", "--dry-run"]).unwrap();
+        let cli = Cli::try_parse_from(["rustmad", "tray", "--dry-run"]).unwrap();
         match cli.command {
             Some(Commands::Tray(args)) => {
                 assert!(args.dry_run);

@@ -4,7 +4,7 @@
 //!
 //! Sécurité et intégrité :
 //! - Validation stricte des hôtes autorisés (GitHub et son CDN `objects.githubusercontent.com`).
-//! - Filtrage du nom de l'installeur (format `OpenMAD-Setup-*.exe`).
+//! - Filtrage du nom de l'installeur (format `RustMAD-Setup-*.exe`).
 //! - Calcul et vérification de la somme de contrôle SHA-256 et de la taille en octets.
 //! - Découplage de l'analyse JSON pour permettre les tests unitaires hors-ligne.
 
@@ -33,7 +33,7 @@ const CHUNK_SIZE: usize = 64 * 1024;
 /// Le script attend la disparition du PID de l'application avant d'exécuter l'installeur Inno Setup
 /// avec `/SILENT /SUPPRESSMSGBOXES /NORESTART /LOG=...`, puis relance le nouveau binaire.
 pub const LAUNCHER_CMD_TEMPLATE: &str = "@echo off\r\n\
-rem OpenMAD update launcher, written by the app. Safe to delete.\r\n\
+rem RustMAD update launcher, written by the app. Safe to delete.\r\n\
 rem %1 installer  %2 installer log  %3 PID to wait for  %4 max tries\r\n\
 rem %5 app to restart afterwards, or \"\" not to\r\n\
 echo [%DATE% %TIME%] waiting for PID %~3 > \"%~dp0launcher.log\"\r\n\
@@ -152,7 +152,7 @@ pub fn is_host_allowed(url: &str) -> bool {
     ALLOWED_HOST_SUFFIXES.iter().any(|&suffix| host.ends_with(suffix))
 }
 
-/// Valide le motif du nom d'installeur (ex: `OpenMAD-Setup-1.2.3.exe`).
+/// Valide le motif du nom d'installeur (ex: `RustMAD-Setup-1.2.3.exe`).
 pub fn is_installer_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     if !lower.ends_with(".exe") {
@@ -234,7 +234,7 @@ pub fn check_for_update(repo: &str, current_version: &str) -> Result<ReleaseChec
     let url = format!("https://api.github.com/repos/{repo}/releases/latest");
     let resp = ureq::get(&url)
         .timeout(Duration::from_secs(10))
-        .set("User-Agent", "OpenMAD-updater")
+        .set("User-Agent", "RustMAD-updater")
         .set("Accept", "application/vnd.github.v3+json")
         .call()
         .map_err(|e| UpdaterError::Network(e.to_string()))?;
@@ -248,7 +248,7 @@ pub fn check_for_update(repo: &str, current_version: &str) -> Result<ReleaseChec
 
 /// Répertoire temporaire dédié au téléchargement des mises à jour.
 pub fn download_dir() -> PathBuf {
-    let dir = std::env::temp_dir().join("OpenMAD-update");
+    let dir = std::env::temp_dir().join("RustMAD-update");
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
@@ -271,7 +271,7 @@ pub fn download_asset(
 
     let resp = ureq::get(&asset.url)
         .timeout(Duration::from_secs(30))
-        .set("User-Agent", "OpenMAD-updater")
+        .set("User-Agent", "RustMAD-updater")
         .call()
         .map_err(|e| UpdaterError::Network(e.to_string()))?;
 
@@ -803,7 +803,7 @@ fn install_supported_for(frozen: bool) -> (bool, String) {
     } else {
         (
             false,
-            "Mise à jour automatique indisponible : OpenMAD s'exécute depuis un \
+            "Mise à jour automatique indisponible : RustMAD s'exécute depuis un \
              checkout source (mode développement). Mettez à jour via git/cargo, \
              ou installez la release officielle."
                 .to_string(),
@@ -944,18 +944,18 @@ mod tests {
 
     #[test]
     fn host_allowed_validation() {
-        assert!(is_host_allowed("https://github.com/Acciaw/OpenMAD/releases/download/v1.1.4/OpenMAD-Setup-1.1.4.exe"));
+        assert!(is_host_allowed("https://github.com/ysaiahdh/RustMAD/releases/download/v1.1.4/RustMAD-Setup-1.1.4.exe"));
         assert!(is_host_allowed("https://objects.githubusercontent.com/github-production-release-asset-2e65be/12345"));
-        assert!(is_host_allowed("https://api.github.com/repos/Acciaw/OpenMAD"));
+        assert!(is_host_allowed("https://api.github.com/repos/ysaiahdh/RustMAD"));
         assert!(!is_host_allowed("http://github.com/test")); // Non-HTTPS
-        assert!(!is_host_allowed("https://malicious.com/OpenMAD-Setup.exe"));
+        assert!(!is_host_allowed("https://malicious.com/RustMAD-Setup.exe"));
     }
 
     #[test]
     fn installer_name_validation() {
-        assert!(is_installer_name("OpenMAD-Setup-1.1.4.exe"));
-        assert!(is_installer_name("openmad-setup-2.0.0.exe"));
-        assert!(!is_installer_name("OpenMAD-Portable.exe"));
+        assert!(is_installer_name("RustMAD-Setup-1.1.4.exe"));
+        assert!(is_installer_name("rustmad-setup-2.0.0.exe"));
+        assert!(!is_installer_name("RustMAD-Portable.exe"));
         assert!(!is_installer_name("source.tar.gz"));
     }
 
@@ -976,16 +976,16 @@ mod tests {
     fn parse_release_json_nominal() {
         let json = r#"{
   "tag_name": "v1.2.0",
-  "html_url": "https://github.com/Acciaw/OpenMAD/releases/tag/v1.2.0",
+  "html_url": "https://github.com/ysaiahdh/RustMAD/releases/tag/v1.2.0",
   "assets": [
     {
       "name": "source.zip",
-      "browser_download_url": "https://github.com/Acciaw/OpenMAD/archive/refs/tags/v1.2.0.zip",
+      "browser_download_url": "https://github.com/ysaiahdh/RustMAD/archive/refs/tags/v1.2.0.zip",
       "size": 1024
     },
     {
-      "name": "OpenMAD-Setup-1.2.0.exe",
-      "browser_download_url": "https://github.com/Acciaw/OpenMAD/releases/download/v1.2.0/OpenMAD-Setup-1.2.0.exe",
+      "name": "RustMAD-Setup-1.2.0.exe",
+      "browser_download_url": "https://github.com/ysaiahdh/RustMAD/releases/download/v1.2.0/RustMAD-Setup-1.2.0.exe",
       "size": 2048576,
       "digest": "sha256:abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234"
     }
@@ -995,7 +995,7 @@ mod tests {
         assert!(res.has_update);
         assert_eq!(res.latest_version, "v1.2.0");
         let asset = res.asset.expect("installer asset");
-        assert_eq!(asset.name, "OpenMAD-Setup-1.2.0.exe");
+        assert_eq!(asset.name, "RustMAD-Setup-1.2.0.exe");
         assert_eq!(asset.size, 2048576);
     }
 
@@ -1005,8 +1005,8 @@ mod tests {
   "tag_name": "v1.1.4",
   "assets": [
     {
-      "name": "OpenMAD-Setup-1.1.4.exe",
-      "browser_download_url": "https://github.com/Acciaw/OpenMAD/releases/download/v1.1.4/OpenMAD-Setup-1.1.4.exe",
+      "name": "RustMAD-Setup-1.1.4.exe",
+      "browser_download_url": "https://github.com/ysaiahdh/RustMAD/releases/download/v1.1.4/RustMAD-Setup-1.1.4.exe",
       "size": 2048576
     }
   ]
@@ -1029,7 +1029,7 @@ mod tests {
 
     fn test_asset(url: &str) -> ReleaseAsset {
         ReleaseAsset {
-            name: "OpenMAD-Setup-9.9.9.exe".to_string(),
+            name: "RustMAD-Setup-9.9.9.exe".to_string(),
             url: url.to_string(),
             size: 4096,
             digest: String::new(),
@@ -1074,7 +1074,7 @@ mod tests {
 
         // Vérification avec mise à jour : → Available, version + asset mémorisés.
         let asset = test_asset(
-            "https://github.com/Acciaw/OpenMAD/releases/download/v9.9.9/OpenMAD-Setup-9.9.9.exe",
+            "https://github.com/ysaiahdh/RustMAD/releases/download/v9.9.9/RustMAD-Setup-9.9.9.exe",
         );
         assert_eq!(up.begin_check(), UpdaterState::Checking);
         assert_eq!(
@@ -1093,7 +1093,7 @@ mod tests {
     #[test]
     fn updater_begin_check_rejects_busy_states() {
         let up = Updater::new();
-        up.mark_downloading(test_asset("https://github.com/x/OpenMAD-Setup-9.9.9.exe"), "9.9.9");
+        up.mark_downloading(test_asset("https://github.com/x/RustMAD-Setup-9.9.9.exe"), "9.9.9");
         // État occupé : begin_check ne doit pas détourner l'état.
         assert_eq!(up.begin_check(), UpdaterState::Downloading);
         assert_eq!(up.state(), UpdaterState::Downloading);
@@ -1102,13 +1102,13 @@ mod tests {
     #[test]
     fn updater_start_guard_no_double_download() {
         let up = Updater::new();
-        let asset = test_asset("https://objects.githubusercontent.com/a/OpenMAD-Setup-9.9.9.exe");
+        let asset = test_asset("https://objects.githubusercontent.com/a/RustMAD-Setup-9.9.9.exe");
         up.mark_downloading(asset.clone(), "9.9.9");
         up.done.store(100, Ordering::Relaxed);
         // start() pendant un téléchargement : renvoie la photographie courante
         // sans relancer ni écraser la progression.
         let snap = up
-            .start(test_asset("https://objects.githubusercontent.com/b/OpenMAD-Setup-8.8.8.exe"), "8.8.8")
+            .start(test_asset("https://objects.githubusercontent.com/b/RustMAD-Setup-8.8.8.exe"), "8.8.8")
             .unwrap();
         assert_eq!(snap.state, "downloading");
         assert_eq!(snap.done, 100);
@@ -1120,7 +1120,7 @@ mod tests {
         let up = Updater::new();
         // Hôte interdit : `download_asset` refuse de façon synchrone avant tout
         // accès réseau, l'échec est donc déterministe et hors-ligne.
-        let bad = test_asset("https://evil.example.com/OpenMAD-Setup-9.9.9.exe");
+        let bad = test_asset("https://evil.example.com/RustMAD-Setup-9.9.9.exe");
         let snap = up.start(bad, "9.9.9").unwrap();
         assert_eq!(snap.state, "downloading"); // le thread vient d'être lancé
         let deadline = std::time::Instant::now() + Duration::from_secs(3);
@@ -1140,7 +1140,7 @@ mod tests {
         assert_eq!(up.state(), UpdaterState::Idle);
 
         // Ready mais fichier absent : pas de lancement d'installeur, état inchangé.
-        up.mark_ready(std::env::temp_dir().join("OpenMAD-inexistant-9.9.9.exe"));
+        up.mark_ready(std::env::temp_dir().join("RustMAD-inexistant-9.9.9.exe"));
         let err = up.install(None).unwrap_err();
         assert!(matches!(err, UpdaterError::InvalidState(_)));
         assert_eq!(up.state(), UpdaterState::Ready);
@@ -1149,7 +1149,7 @@ mod tests {
     #[test]
     fn updater_percent_is_computed_and_capped() {
         let up = Updater::new();
-        let asset = test_asset("https://github.com/x/OpenMAD-Setup-9.9.9.exe"); // 4096 octets
+        let asset = test_asset("https://github.com/x/RustMAD-Setup-9.9.9.exe"); // 4096 octets
         up.mark_downloading(asset, "9.9.9");
         assert_eq!(up.total.load(Ordering::Relaxed), 4096);
         up.done.store(2048, Ordering::Relaxed);

@@ -1,9 +1,9 @@
-# Instructions de développement : OpenMAD (Rust natif Windows)
+# Instructions de développement : RustMAD (Rust natif Windows)
 
 ## Contexte du projet
 
-Ce dépôt contient **OpenMAD**, un pilote et utilitaire Windows natif en **Rust**
-(crate/binaire `openmad-rs`) pour les claviers magnétiques MAD68 (série MAD68 HE),
+Ce dépôt contient **RustMAD**, un pilote et utilitaire Windows natif en **Rust**
+(crate/binaire `rustmad`) pour les claviers magnétiques MAD68 (série MAD68 HE),
 communiquant via USB HID. La migration depuis l'implémentation Python d'origine
 (`src/mad68/`, `tools/`) est terminée et ce code a été supprimé : l'application et
 son build sont 100 % Rust. Seul subsiste `packaging/make_icon.py`, utilitaire de
@@ -77,8 +77,8 @@ qui n'intervient ni dans `cargo build` ni dans l'installeur.
   (port par défaut 8787) ; jamais d'exposition réseau.
 - **Packaging** : conserve la compatibilité avec le script Inno Setup
   `packaging/mad68.iss` — il lit `version.ini` au compile-time, installe le binaire
-  autonome `target/release/openmad-rs.exe` (renommé `OpenMAD.exe`), `version.ini`
-  et les assets ; sortie `packaging/Output/OpenMAD-Setup-<version>.exe`,
+  autonome `target/release/rustmad.exe` (renommé `RustMAD.exe`), `version.ini`
+  et les assets ; sortie `packaging/Output/RustMAD-Setup-<version>.exe`,
   installation per-user sans élévation.
 - **Release** : `.github/workflows/release.yml` — tout push sur `main` dont la
   version de `version.ini` n'est pas encore taguée déclenche le build du binaire +

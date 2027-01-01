@@ -247,7 +247,7 @@ pub fn diagnostic_issue_url(report: &Value) -> String {
          Protocol version: **{proto}** (driver built against {known})\n\
          Readback lengths: actuation={act}, rt={rt}, colours={colors}\n\
          Write test: {summary}\n\
-         OpenMAD {app}\n\n\
+         RustMAD {app}\n\n\
          ---\n\n\
          Please attach the JSON file the app just saved (drag it into this box).\n\n\
          Anything odd on screen? Keys drawn in the wrong place, values that look \

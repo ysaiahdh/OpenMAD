@@ -244,7 +244,7 @@ impl TrayApp {
 
         let tray_icon = TrayIconBuilder::new()
             .with_icon(icon)
-            .with_tooltip("OpenMAD — Initialisation...")
+            .with_tooltip("RustMAD — Initialisation...")
             .build()?;
 
         // Démarrage du thread de surveillance Switcher
@@ -379,7 +379,7 @@ impl TrayApp {
                 }
 
                 // Tooltip
-                let mut tooltip = format!("OpenMAD — {active_p}");
+                let mut tooltip = format!("RustMAD — {active_p}");
                 if self.dry_run {
                     tooltip.push_str(" (simulation)");
                 }
@@ -493,7 +493,7 @@ impl TrayApp {
                 let _ = menu.append(&MenuItem::with_id(id_check_updates, "Vérifier les mises à jour", true, None));
                 let _ = menu.append(&MenuItem::with_id(id_reread_cfg, "Recharger la configuration", true, None));
                 let _ = menu.append(&PredefinedMenuItem::separator());
-                let _ = menu.append(&MenuItem::with_id(id_quit, "Quitter OpenMAD", true, None));
+                let _ = menu.append(&MenuItem::with_id(id_quit, "Quitter RustMAD", true, None));
 
                 tray_icon.set_menu(Some(Box::new(menu)));
             }
@@ -813,23 +813,23 @@ impl TrayApp {
                             &format!("update {} available", res.latest_version),
                         );
                         notify_user(
-                            "OpenMAD — mise à jour",
+                            "RustMAD — mise à jour",
                             &format!(
-                                "La version {} est disponible. Ouvrez le menu OpenMAD pour l'installer.",
+                                "La version {} est disponible. Ouvrez le menu RustMAD pour l'installer.",
                                 res.latest_version
                             ),
                         );
                     } else {
                         notify_user(
-                            "OpenMAD",
-                            &format!("OpenMAD est à jour (version {}).", res.current_version),
+                            "RustMAD",
+                            &format!("RustMAD est à jour (version {}).", res.current_version),
                         );
                     }
                 }
                 Err(e) => {
                     updater.fail(e.to_string());
                     notify_user(
-                        "OpenMAD — mise à jour",
+                        "RustMAD — mise à jour",
                         &format!("Vérification échouée : {e}"),
                     );
                 }
@@ -853,7 +853,7 @@ impl TrayApp {
         // (miroir de `frozen_install_supported()` de Python côté HUD).
         let (supported, why) = frozen_install_supported();
         if !supported {
-            notify_user("OpenMAD — mise à jour", &why);
+            notify_user("RustMAD — mise à jour", &why);
             return;
         }
 
@@ -874,7 +874,7 @@ impl TrayApp {
                         // boucle ne notifiera pas la transition, on le fait ici.
                         set_note_arc(&last_note, &format!("installation échouée : {e}"));
                         notify_user(
-                            "OpenMAD — mise à jour",
+                            "RustMAD — mise à jour",
                             &format!("Installation échouée : {e}"),
                         );
                     }
@@ -918,8 +918,8 @@ impl TrayApp {
             UpdaterState::Ready => {
                 self.set_note("update downloaded — open the menu to install");
                 notify_user(
-                    "OpenMAD update",
-                    "La mise à jour est téléchargée. Ouvrez le menu OpenMAD pour l'installer.",
+                    "RustMAD update",
+                    "La mise à jour est téléchargée. Ouvrez le menu RustMAD pour l'installer.",
                 );
             }
             UpdaterState::Error if *last == UpdaterState::Downloading => {
@@ -927,7 +927,7 @@ impl TrayApp {
                 // notifier (pas d'accès UI), on le fait depuis la boucle.
                 let err = self.updater.snapshot().error;
                 self.set_note(&format!("update failed: {err}"));
-                notify_user("OpenMAD update", &format!("Mise à jour échouée : {err}"));
+                notify_user("RustMAD update", &format!("Mise à jour échouée : {err}"));
             }
             _ => {}
         }
@@ -1096,9 +1096,9 @@ fn profile_has_keymap(profile_dir: &Path, name: &str) -> bool {
 ///
 /// Python hashe le source du dashboard (`build_stamp()` dans `hud.py`) ; le
 /// HUD et le tray Rust étant le même binaire, `/api/version` rapporte
-/// `openmad-rs-{version}` : même version = même code.
+/// `rustmad-{version}` : même version = même code.
 fn hud_build_stamp() -> String {
-    format!("openmad-rs-{}", crate::version::app_version())
+    format!("rustmad-{}", crate::version::app_version())
 }
 
 /// Un serveur HUD à jour écoute-t-il déjà sur `port` ?
@@ -1119,7 +1119,7 @@ fn server_is_current(port: u16) -> bool {
         Ok(v) => v,
         Err(_) => return false,
     };
-    json.get("app").and_then(|v| v.as_str()) == Some("openmad-hud")
+    json.get("app").and_then(|v| v.as_str()) == Some("rustmad-hud")
         && json.get("build").and_then(|v| v.as_str()) == Some(&hud_build_stamp())
 }
 
