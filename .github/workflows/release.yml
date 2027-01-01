@@ -143,9 +143,12 @@ jobs:
           Write-Output "$setup  ($mb MB)"
           "SETUP=$setup" >> $env:GITHUB_ENV
 
-          # Prepare standalone executable artifact
-          Copy-Item $exe "target\release\$name.exe"
-          "STANDALONE_EXE=target\release\$name.exe" >> $env:GITHUB_ENV
+          # Prepare standalone executable artifact. Windows' case-insensitive
+          # filesystem makes rustmad.exe and RustMAD.exe the same name, so copying
+          # in place fails with "copy onto itself". Stage via RUNNER_TEMP instead;
+          # gh release derives the asset name from the basename.
+          Copy-Item $exe "$env:RUNNER_TEMP\$name.exe" -Force
+          "STANDALONE_EXE=$env:RUNNER_TEMP\$name.exe" >> $env:GITHUB_ENV
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
