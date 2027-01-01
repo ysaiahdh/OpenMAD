@@ -64,12 +64,11 @@ pub fn parse_version_ini(content: &str) -> AppInfo {
                 let k = key.trim().to_ascii_lowercase();
                 let mut v = val.trim();
                 // Retire d'éventuels guillemets simples ou doubles
-                if (v.starts_with('"') && v.ends_with('"'))
-                    || (v.starts_with('\'') && v.ends_with('\''))
+                if ((v.starts_with('"') && v.ends_with('"'))
+                    || (v.starts_with('\'') && v.ends_with('\'')))
+                    && v.len() >= 2
                 {
-                    if v.len() >= 2 {
-                        v = &v[1..v.len() - 1];
-                    }
+                    v = &v[1..v.len() - 1];
                 }
                 map.insert(k, v.to_string());
             }

@@ -805,7 +805,7 @@ mod tests {
         let trip = vec![0u16; 6];
 
         // Balayage 1 : repos → baseline.
-        compute_sweep(&vec![100u16; 6], &trip, &st, &mut ranges);
+        compute_sweep(&[100u16; 6], &trip, &st, &mut ranges);
 
         // Balayage 2 : écart 300 < ASSUMED_RANGE → span plafonné à 500,
         // travel = 300/500 = 0.6, mm = 0.6 × 3.5 = 2.1.
@@ -844,7 +844,7 @@ mod tests {
         assert_eq!(round_prec(2.675, 2), 2.67); // 2.675 en binaire < 2.675
         assert_eq!(round_prec(1.005, 2), 1.0); // 1.005 en binaire < 1.005
         assert_eq!(round_prec(3.14159, 3), 3.142);
-        assert_eq!(round_prec(f64::NAN, 2).is_nan(), true);
+        assert!(round_prec(f64::NAN, 2).is_nan());
         assert_eq!(round_prec(f64::INFINITY, 2), f64::INFINITY);
     }
 

@@ -160,7 +160,7 @@ impl Dks {
             });
         }
         let mut actions = [DksAction::EMPTY; DKS_ACTION_COUNT];
-        for (i, chunk) in data[..expected].chunks_exact(DKS_ACTION_SIZE).enumerate() {
+        for (i, chunk) in data[..expected].as_chunks::<DKS_ACTION_SIZE>().0.iter().enumerate() {
             actions[i] = DksAction::from_bytes(chunk)?;
         }
         Ok(Self { index, actions })
@@ -743,7 +743,7 @@ mod tests {
     fn dks_action_serialises_status_big_endian() {
         // f.DksAction(status=0b1010000001, key_class=0x52, key_id=0x21).to_bytes()
         let action = DksAction {
-            status: 0b1010_0000_01,
+            status: 0b10_1000_0001,
             key_class: 0x52,
             key_id: 0x21,
         };

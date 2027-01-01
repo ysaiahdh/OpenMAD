@@ -79,7 +79,7 @@ pub fn parse_key_string(text: &str) -> Option<(u8, u8)> {
 /// sans décaler d'une colonne chaque rangée suivante.
 pub fn fit_key_colors(colors: &[[u8; 3]], rows: usize, cols: usize) -> Vec<[u8; 3]> {
     let total = rows * cols;
-    let src_cols = if rows > 0 && colors.len() % rows == 0 {
+    let src_cols = if rows > 0 && colors.len().is_multiple_of(rows) {
         colors.len() / rows
     } else {
         cols

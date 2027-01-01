@@ -334,7 +334,7 @@ mod tests {
         assert_eq!(dev["vendor_id"], "0x373b");
         assert_eq!(dev["product_id"], format!("{:#06x}", crate::protocol::PRODUCT_ID));
         assert_eq!(dev["in_registry"], true);
-        assert!(dev["registry_name"].as_str().unwrap().len() > 0);
+        assert!(!dev["registry_name"].as_str().unwrap().is_empty());
         assert!(dev["rows"].is_number() && dev["cols"].is_number());
 
         // Firmware : tout à zéro sans device (safe(..., 0)).

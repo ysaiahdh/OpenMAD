@@ -171,7 +171,7 @@ pub fn is_installer_name(name: &str) -> bool {
 
 /// Découpe une chaîne sémantique de version en tableau d'entiers (`1.2.3` -> `[1, 2, 3]`).
 pub fn parse_version(v: &str) -> Vec<u64> {
-    let clean = v.trim().trim_start_matches(|c| c == 'v' || c == 'V');
+    let clean = v.trim().trim_start_matches(['v', 'V']);
     clean
         .split('.')
         .filter_map(|part| {

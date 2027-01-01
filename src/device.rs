@@ -460,10 +460,11 @@ impl Mad68 {
         })?;
 
         let mut vendor_sub: Option<Vendor> = None;
-        if (cmd == Cmd::GET_KEYBOARD_VALUE || cmd == Cmd::SET_KEYBOARD_VALUE) && packet.len() > 2 {
-            if packet[1] == CUSTOM_CHANNEL {
-                vendor_sub = Vendor::from_id(packet[2]);
-            }
+        if (cmd == Cmd::GET_KEYBOARD_VALUE || cmd == Cmd::SET_KEYBOARD_VALUE)
+            && packet.len() > 2
+            && packet[1] == CUSTOM_CHANNEL
+        {
+            vendor_sub = Vendor::from_id(packet[2]);
         }
 
         if let Some(sub) = vendor_sub {
@@ -1853,7 +1854,7 @@ mod tests {
     #[test]
     fn find_interfaces_sort_key_matches_python() {
         // Clé de tri Python : (product_id, interface_number, usage_page).
-        let mut list = vec![
+        let mut list = [
             HidInterfaceInfo {
                 path: "c".into(),
                 vendor_id: VENDOR_ID,

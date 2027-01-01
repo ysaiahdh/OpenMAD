@@ -391,7 +391,7 @@ impl ForegroundDetector for WindowsForegroundDetector {
                 out.push(item);
             }
         }
-        out.sort_by(|a, b| a.exe.to_lowercase().cmp(&b.exe.to_lowercase()));
+        out.sort_by_key(|a| a.exe.to_lowercase());
         out
     }
 }
@@ -425,12 +425,16 @@ impl ForegroundDetector for MockForegroundDetector {
     }
 }
 
+/// Callback déclenché à chaque événement de changement de profil
+/// (alias de type : le type brut est trop complexe pour clippy).
+pub type SwitchEventHandler = Box<dyn Fn(&SwitchEvent) + Send + Sync>;
+
 /// Moteur de changement automatique de profil.
 pub struct Switcher {
     pub config: SwitcherConfig,
     pub profile_dir: PathBuf,
     pub detector: Box<dyn ForegroundDetector>,
-    pub on_event: Option<Box<dyn Fn(&SwitchEvent) + Send + Sync>>,
+    pub on_event: Option<SwitchEventHandler>,
     pub transport_factory: Option<Box<dyn Fn() -> Box<dyn HidTransport> + Send + Sync>>,
     pub dry_run: bool,
 

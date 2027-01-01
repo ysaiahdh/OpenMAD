@@ -253,7 +253,7 @@ pub fn summarise(data: &serde_json::Value) {
 
     if let Some(act) = data["actuation"].as_array() {
         let first_mm = act.first().and_then(|a| a["mm"].as_f64()).unwrap_or(1.50);
-        let diff_count = act.iter().filter(|a| a["mm"].as_f64().map_or(false, |m| (m - first_mm).abs() > 1e-4)).count();
+        let diff_count = act.iter().filter(|a| a["mm"].as_f64().is_some_and(|m| (m - first_mm).abs() > 1e-4)).count();
         println!("  actuation: {} touches ({} diffèrent de la touche 0,0 à {first_mm:.2} mm)", act.len(), diff_count);
     }
 

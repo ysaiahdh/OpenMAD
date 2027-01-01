@@ -206,12 +206,10 @@ impl TrayApp {
             for x in (cx - radius - 1)..=(cx + radius + 1) {
                 for y in (cy - radius - 1)..=(cy + radius + 1) {
                     let dist_sq = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-                    if dist_sq <= radius * radius {
-                        if x < 64 && y < 64 {
+                    if x < 64 && y < 64 {
+                        if dist_sq <= radius * radius {
                             img.put_pixel(x as u32, y as u32, dot_color);
-                        }
-                    } else if dist_sq <= (radius + 1) * (radius + 1) {
-                        if x < 64 && y < 64 {
+                        } else if dist_sq <= (radius + 1) * (radius + 1) {
                             img.put_pixel(x as u32, y as u32, Rgba([0, 0, 0, 200]));
                         }
                     }
