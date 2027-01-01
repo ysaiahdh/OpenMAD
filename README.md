@@ -2,7 +2,7 @@
 
 [![Logo](assets/logo.png)](https://openmad.accw.dev)
 
-[![Static Badge](https://img.shields.io/badge/License-GNU%20GPLv3-green)](https://creativecommons.org/licenses/by-sa/4.0/?ref=chooser-v1)
+[![Static Badge](https://img.shields.io/badge/License-GNU%20GPLv3-green)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-1.75+-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Platforms](https://img.shields.io/badge/Platform-Windows-lightgrey)]()
 
@@ -129,7 +129,7 @@ reset cannot touch them.
 Requires Rust 1.75+ with the MSVC toolchain (`x86_64-pc-windows-msvc`) on Windows.
 
 ```bash
-git clone https://github.com/Acciaw/OpenMAD && cd OpenMAD
+git clone https://github.com/ysaiahdh/OpenMAD && cd OpenMAD
 cargo build --release
 cargo test   # unit tests: protocol parity, keycodes, HUD API routes, ...
 ```
@@ -181,10 +181,10 @@ is nothing to keep in sync.
 ```ini
 [app]
 name = OpenMAD
-version = 1.1.4
-repo = Acciaw/OpenMAD
+version = 2.0.0
+repo = ysaiahdh/OpenMAD
 publisher = Acciaw
-url = https://github.com/Acciaw/OpenMAD
+url = https://github.com/ysaiahdh/OpenMAD
 ```
 
 To cut a release: bump `version` and push to `main`. The GitHub Actions workflow

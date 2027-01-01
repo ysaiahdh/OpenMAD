@@ -185,8 +185,10 @@ url = https://github.com/Acciaw/OpenMAD
     fn load_real_version_ini() {
         let info = get_app_info();
         assert_eq!(info.name, "OpenMAD");
-        assert_eq!(info.version, "1.1.4");
-        assert_eq!(info.repo, "Acciaw/OpenMAD");
+        // version et repo sont spécifiques au dépôt (version.ini) : on vérifie la
+        // structure, pas les valeurs — sinon ce test casse à chaque bump de version.
+        assert!(info.version.split('.').all(|p| p.parse::<u16>().is_ok()));
+        assert!(info.repo.ends_with("/OpenMAD"));
     }
 }
 
