@@ -60,8 +60,8 @@ reading the shipped JavaScript and confirming each finding against the hardware.
 rotating array, an offset decoder, and per-scope aliases. The decoder does no
 encryption (it is an indexed lookup) so once the array is rotated into its
 correct order every call can be resolved statically and the literal inlined.
-That is what `research/deobfuscate.js` does, after Prettier re-expands the
-minified source.
+That is what the deobfuscation script does (it is kept outside the
+repository), after Prettier re-expands the minified source.
 
 **2. Find the right code.** The app code-splits per device family. The device
 table maps USB VID/PID to a controller class. The MAD68 HE's (`0x373B:0x1058`, "MAD 68
@@ -124,16 +124,19 @@ reset cannot touch them.
 
 ---
 
-## Building from source (Rust native)
+## Building from source
 
 Requires Rust 1.75+ with the MSVC toolchain (`x86_64-pc-windows-msvc`) on Windows.
 
 ```bash
-git clone <repo> && cd OpenMAD
+git clone https://github.com/Acciaw/OpenMAD && cd OpenMAD
 cargo build --release
+cargo test   # unit tests: protocol parity, keycodes, HUD API routes, ...
 ```
 
-The resulting standalone executable `target\release\openmad-rs.exe` has zero Python runtime dependencies and embeds all required branding and icon resources.
+The resulting standalone executable `target\release\openmad-rs.exe` is
+self-contained: it embeds its icon, version metadata and the HUD dashboard, and
+needs nothing installed at runtime beyond Windows itself.
 
 ### Running & CLI subcommands
 
@@ -180,17 +183,15 @@ is nothing to keep in sync.
 name = OpenMAD
 version = 1.1.4
 repo = Acciaw/OpenMAD
+publisher = Acciaw
+url = https://github.com/Acciaw/OpenMAD
 ```
 
-To cut a release: bump `version`, rebuild both artifacts, then tag the commit
-with the same number prefixed by `v` and publish a GitHub release with the
-binaries attached.
-
-```bash
-git tag v1.1.4 && git push origin v1.1.4
-```
-
-The GitHub Actions workflow automatically builds the release binary, builds the installer, attests provenance, and publishes the release.
+To cut a release: bump `version` and push to `main`. The GitHub Actions workflow
+notices that `v<version>` has no tag yet, then builds the binary and the
+installer, attests build provenance, creates the tag and publishes the release
+with both artifacts attached. A push whose version is already tagged builds
+nothing, so ordinary commits cost seconds.
 
 ---
 
@@ -198,11 +199,11 @@ The GitHub Actions workflow automatically builds the release binary, builds the 
 
 | | |
 |---|---|
-| `src/` | Native Rust core: protocol, device HID, profiles, switcher, HUD, tray, updater, CLI |
+| `src/` | Native Rust core: protocol, device HID, keycodes, profiles, switcher, HUD (server + overlay), tray, updater, CLI |
+| `assets/` | logo, icon and the embedded HUD dashboard (`home.html`, `hud.html`) |
 | `packaging/` | Inno Setup script (`mad68.iss`) |
-| `assets/` | logo, icon and embedded HUD dashboard |
-| `research/` | protocol notes and the deobfuscation tool |
-| `profiles/` | profile JSON |
+| `version.ini` | single source of truth for name, version and repository |
+| `.github/workflows/release.yml` | automated release build |
 
 ---
 
